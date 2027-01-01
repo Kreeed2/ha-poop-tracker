@@ -14,7 +14,7 @@ Eine datenschutzfreundliche **Home Assistant Custom Integration** (HACS-kompatib
   - **Notizen & Rückdatierung**: Zeitpunkt frei anpassbar, Details können auch nachträglich ergänzt oder bearbeitet werden.
 - **Multi-User & Datenschutz**: Jeder HA-Benutzer sieht, bearbeitet und löscht ausschließlich seine eigenen Einträge. Alle Detaildaten werden privat im `.storage`-Store gespeichert und per WebSocket strikt nach `user_id` isoliert.
 - **Sidebar-Panel & Dashboard-Card**:
-  - Eigenes **Sidebar-Panel** mit Quick-Log, 14-Tage-Statistik, Verlauf und CSV/JSON-Export.
+  - Eigenes **Sidebar-Panel** mit zwei Tabs: *Eintragen* (1-Tap, Bristol-Formen als Bilder) und *Rückblick* (Woche, Monat, Jahr, Konsistenz, Farben, Orte, Logbuch, CSV/JSON-Export).
   - Kompakte **Lovelace Dashboard-Card** (`custom:poop-tracker-card`), automatisch im HA Card-Picker verfügbar.
 - **Automatisierungen & NFC-Tags**: Integrierter Service `poop_tracker.log`.
 - **Deutsch & Englisch**: Passt sich automatisch an die Sprache und das Theme (Light/Dark) deines Home Assistant an.

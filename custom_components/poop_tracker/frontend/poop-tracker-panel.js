@@ -1,7 +1,7 @@
 import {
   BRISTOL_TYPES,
   COLOR_OPTIONS,
-  escapeHtml,
+  escapeHtml as esc,
   formatRelativeDateHeading,
   formatTime,
   getBristolInfo,
@@ -11,7 +11,95 @@ import {
   t,
   toLocalDatetimeInputValue,
   triggerDownload,
-} from "./poop-tracker-shared.js";
+} from "./poop-tracker-shared.js?v=1.1.0";
+import { SHARED_CSS, bounce, isDark, kindIcon, miniPile, scenePile, sceneSvg, tx } from "./poop-tracker-ui.js?v=1.1.0";
+
+const PAGE = 500;
+const MODE_KEY = "poop-tracker-range";
+const colorOf = (key) => COLOR_OPTIONS.find((c) => c.key === key) || null;
+
+// Calendar days in the browser's time zone
+const midnight = (v) => { const d = new Date(v); d.setHours(0, 0, 0, 0); return d; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const dayNumber = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5;
+const dayKey = (v) => dayNumber(new Date(v));
+
+const CSS = `
+:host { display: flex; flex-direction: column; height: 100vh; height: 100dvh; position: relative; background: var(--bg); color: var(--ink); font: 400 16px/1.45 ui-rounded, "SF Pro Rounded", var(--ha-font-family-body, Roboto), system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: 4px; padding: calc(8px + var(--safe-area-inset-top, 0px)) 16px 8px; }
+#menu { width: 44px; height: 44px; margin-left: -10px; border-radius: 50%; display: grid; place-items: center; }
+#menu svg, nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+h1 { flex: 1; font-size: clamp(21px, 5.6vw, 28px); line-height: 1.1; font-weight: 700; }
+h2 { font-size: 18px; font-weight: 600; line-height: 1.2; }
+main { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 16px 0; }
+#review { padding-bottom: 24px; }
+main > section { max-width: 1040px; margin: auto; display: grid; gap: 18px; }
+.scene { border-radius: 28px; height: clamp(190px, 28vh, 290px); }
+.form { display: grid; gap: 18px; }
+.extra { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); padding-top: 12px; }
+summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; font-size: 18px; cursor: pointer; list-style: none; gap: 8px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-2px, -2px); }
+details[open] summary::after { transform: rotate(225deg) translate(-2px, -2px); }
+label { display: grid; gap: 4px; font-size: 15px; font-weight: 500; align-content: start; }
+input { background: var(--surface); border: 2px solid var(--line); border-radius: 14px; min-height: 46px; padding: 0 12px; width: 100%; font-size: 16px; }
+.actions { display: flex; gap: 8px; align-items: center; position: sticky; bottom: 0; background: var(--bg); padding: 8px 6px 10px; margin-inline: -6px; z-index: 1; }
+.actions .main { flex: 1; padding: 0 10px; }
+nav { background: var(--surface); border-top: 2px solid var(--line); padding: 6px 16px calc(6px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); }
+nav div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 520px; margin: auto; }
+nav button { min-height: 50px; border-radius: 18px; font-weight: 600; color: var(--soft); display: flex; gap: 8px; align-items: center; justify-content: center; }
+nav button[aria-selected=true] { background: var(--well); color: var(--ink); }
+.toast { position: absolute; left: 16px; right: 16px; top: calc(10px + var(--safe-area-inset-top, 0px)); max-width: 520px; margin: auto; background: var(--ink); color: var(--bg); border-radius: 18px; padding: 10px 10px 10px 18px; min-height: 64px; display: flex; gap: 12px; align-items: center; justify-content: space-between; z-index: 6; }
+.toast button { background: var(--bg); color: var(--ink); border-radius: 99px; min-height: 44px; padding: 0 16px; font-weight: 600; flex: none; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--tile); border-radius: 99px; padding: 4px; }
+.seg button { min-height: 44px; border-radius: 99px; font-weight: 500; }
+.seg [aria-pressed=true] { background: var(--surface); font-weight: 600; }
+.step { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; text-align: center; }
+.step button { width: 48px; height: 48px; border-radius: 50%; background: var(--surface); font-size: 24px; line-height: 1; }
+.step button:disabled { opacity: .35; cursor: default; }
+.cols, .stack { display: grid; gap: 14px; align-items: start; }
+.card { background: var(--surface); border-radius: 24px; padding: 16px; display: grid; gap: 12px; align-content: start; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-size: 14px; }
+.week div { display: flex; flex-direction: column; justify-content: end; align-items: center; min-height: 150px; gap: 2px; }
+.week svg { width: 100%; max-width: 62px; height: 31px; }
+.week b, .cal b { font-weight: 500; color: var(--soft); }
+.now b { color: var(--hot); font-weight: 700; }
+.week u { width: 6px; height: 6px; border-radius: 50%; background: var(--line); margin-bottom: 8px; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; font-size: 13px; text-align: center; }
+.cal div { background: var(--well); border-radius: 10px; min-height: 46px; padding: 3px 3px 5px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+.cal div.off { background: none; }
+.cal p { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px var(--line); }
+.year { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; height: 190px; font-size: 13px; text-align: center; }
+.year div { display: flex; flex-direction: column; justify-content: end; }
+.year i { background: var(--poop); border-radius: 8px 8px 3px 3px; }
+.year i.zero { background: var(--line); }
+.figs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.figs b { display: block; font-size: 30px; line-height: 1.1; font-weight: 700; }
+.bar { display: grid; grid-template-columns: 78px 1fr 30px; gap: 8px; align-items: center; font-size: 15px; }
+.bar.wide { grid-template-columns: minmax(0, 46%) 1fr 30px; }
+.bar span { overflow-wrap: anywhere; line-height: 1.2; }
+.bar i { display: block; height: 16px; border-radius: 8px; background: var(--poop); }
+.bar b { text-align: right; }
+.mix { display: flex; gap: 3px; height: 28px; }
+.mix i { background: var(--c); border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line); }
+.key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
+.key .dot { margin-right: 5px; }
+.log { display: grid; }
+.log h3 { margin: 10px 0 2px; font-size: 14px; font-weight: 600; color: var(--soft); }
+.log button { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; text-align: left; min-height: 56px; padding: 6px 0; border-top: 1px solid var(--line); width: 100%; }
+.log svg { width: 56px; height: 30px; }
+.log b { font-weight: 600; display: block; }
+.log small { display: block; overflow-wrap: anywhere; line-height: 1.35; }
+.exports { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+@media (min-width: 900px) {
+  #review .cols { grid-template-columns: 1fr 1fr; }
+  #logview { grid-template-columns: 1fr 1fr; column-gap: 28px; align-items: start; }
+  #logview .scene { height: 330px; position: sticky; top: 4px; }
+  nav { order: 1; border: 0; background: none; padding-bottom: 8px; }
+  nav button[aria-selected=true] { background: var(--surface); }
+  main { order: 2; }
+}`;
 
 class PoopTrackerPanel extends HTMLElement {
   constructor() {
@@ -19,1204 +107,417 @@ class PoopTrackerPanel extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this._hass = null;
     this._narrow = false;
-    this._context = null;
     this._entries = [];
-    this._loading = true;
+    this._context = null;
+    this._ready = false;
+    this._loading = false;
     this._saving = false;
-    this._toast = "";
-    this._toastTimer = null;
-
-    // Form state
-    this._selectedRoom = "";
-    this._customLocation = "";
-    this._selectedConsistency = null;
-    this._selectedColor = "";
-    this._note = "";
-    this._customTimestamp = "";
-    this._detailsOpen = false;
-
-    // Edit dialog state
-    this._editingEntry = null;
+    this._tab = 0;
+    this._offset = 0;
+    this._shown = 30;
+    this._editing = null;
+    this._confirmDelete = false;
+    this._form = this._blank();
+    this._mode = "week";
+    try {
+      const m = localStorage.getItem(MODE_KEY);
+      if (["week", "month", "year"].includes(m)) this._mode = m;
+    } catch { /* storage may be blocked */ }
+    this._onVisible = () => { if (!document.hidden) this._load(); };
   }
 
   set hass(hass) {
-    const firstLoad = !this._hass && Boolean(hass);
+    const first = !this._hass && Boolean(hass);
+    const langChanged = this._hass && getLang(this._hass) !== getLang(hass);
     this._hass = hass;
-    if (firstLoad) {
-      this._loadData();
+    this.toggleAttribute("dark", isDark(hass));
+    if (first || langChanged) {
+      this._build();
+      if (first) this._load();
     }
   }
 
   set narrow(narrow) {
     this._narrow = Boolean(narrow);
-    this._render();
+    const menu = this._$("menu");
+    if (menu) menu.hidden = !this._narrow;
   }
 
   connectedCallback() {
-    if (this._hass && !this._context) {
-      this._loadData();
-    } else {
-      this._render();
-    }
+    document.addEventListener("visibilitychange", this._onVisible);
+    if (this._hass) this._load();
   }
 
-  async _loadData() {
-    if (!this._hass) return;
+  disconnectedCallback() {
+    document.removeEventListener("visibilitychange", this._onVisible);
+    clearTimeout(this._toastTimer);
+  }
+
+  _blank() { return { type: null, color: "", room: "" }; }
+  _$(id) { return this.shadowRoot.getElementById(id); }
+  get _lang() { return getLang(this._hass); }
+  get _locale() { return this._lang === "de" ? "de-DE" : "en-US"; }
+  _fmt(v, options) { return new Intl.DateTimeFormat(this._locale, options).format(v); }
+
+  // ---------- Data ----------
+  async _load() {
+    if (!this._hass || this._loading) return;
     this._loading = true;
-    this._render();
-    const lang = getLang(this._hass);
     try {
-      const [context, list] = await Promise.all([
-        this._hass.callWS({ type: "poop_tracker/get_context", language: lang }),
-        this._hass.callWS({ type: "poop_tracker/list_entries", limit: 100, offset: 0 }),
-      ]);
-      this._context = context;
-      this._entries = list.entries || [];
-      if (list.stats) {
-        this._context.stats = list.stats;
+      const context = await this._hass.callWS({ type: "poop_tracker/get_context", language: this._lang });
+      const entries = [];
+      for (let offset = 0; ; offset += PAGE) {
+        const page = await this._hass.callWS({ type: "poop_tracker/list_entries", limit: PAGE, offset });
+        entries.push(...page.entries);
+        if (!page.entries.length || entries.length >= page.total) break;
       }
+      this._context = context;
+      this._entries = entries;
+      this._ready = true;
+      this._rooms();
     } catch (err) {
-      this._showToast(`${t(lang, "errorPrefix")}: ${err?.message || err}`);
+      this._error(err, () => this._load());
     } finally {
       this._loading = false;
-      this._render();
+      this._refresh();
     }
   }
 
-  _showToast(message) {
-    this._toast = message;
-    if (this._toastTimer) clearTimeout(this._toastTimer);
-    this._renderToastOnly();
-    this._toastTimer = setTimeout(() => {
-      this._toast = "";
-      this._renderToastOnly();
-    }, 3000);
+  _put(entry) {
+    this._entries = [entry, ...this._entries.filter((e) => e.id !== entry.id)]
+      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
   }
 
-  _renderToastOnly() {
-    const el = this.shadowRoot?.querySelector(".toast");
+  async _remove(id) {
+    await this._hass.callWS({ type: "poop_tracker/delete_entry", entry_id: id });
+    this._entries = this._entries.filter((e) => e.id !== id);
+  }
+
+  _error(err, retry) {
+    this._toast(`${t(this._lang, "errorPrefix")}: ${err?.message || err}`, retry, tx(this._lang).retry);
+  }
+
+  _toast(text, action, label) {
+    clearTimeout(this._toastTimer);
+    const el = this._$("toast");
     if (!el) return;
-    el.textContent = this._toast;
-    el.classList.toggle("visible", Boolean(this._toast));
-  }
-
-  async _handleQuickLog() {
-    if (!this._hass || this._saving) return;
-    const lang = getLang(this._hass);
-    this._saving = true;
-    this._render();
-
-    try {
-      const payload = {
-        type: "poop_tracker/add_entry",
-        language: lang,
-      };
-      if (this._selectedRoom) payload.room = this._selectedRoom;
-      if (this._customLocation.trim()) payload.custom_location = this._customLocation.trim();
-      if (this._selectedConsistency) payload.consistency = this._selectedConsistency;
-      if (this._selectedColor) payload.color = this._selectedColor;
-      if (this._note.trim()) payload.note = this._note.trim();
-      if (this._customTimestamp) {
-        const iso = localDatetimeInputToIso(this._customTimestamp);
-        if (iso) payload.timestamp = iso;
-      }
-
-      const res = await this._hass.callWS(payload);
-      if (res?.entry) {
-        this._entries = [res.entry, ...this._entries].sort(
-          (a, b) => new Date(b.timestamp) - new Date(a.timestamp)
-        );
-      }
-      if (res?.stats && this._context) {
-        this._context.stats = res.stats;
-      }
-
-      // Reset optional details for next 1-tap log
-      this._selectedConsistency = null;
-      this._selectedColor = "";
-      this._note = "";
-      this._customTimestamp = "";
-      this._customLocation = "";
-      this._showToast(t(lang, "savedToast"));
-    } catch (err) {
-      this._showToast(`${t(lang, "errorPrefix")}: ${err?.message || err}`);
-    } finally {
-      this._saving = false;
-      this._render();
-    }
-  }
-
-  async _handleDelete(entryId) {
-    if (!this._hass) return;
-    const lang = getLang(this._hass);
-    if (!window.confirm(t(lang, "confirmDelete"))) return;
-    try {
-      const res = await this._hass.callWS({
-        type: "poop_tracker/delete_entry",
-        entry_id: entryId,
-      });
-      this._entries = this._entries.filter((e) => e.id !== entryId);
-      if (res?.stats && this._context) {
-        this._context.stats = res.stats;
-      }
-      this._showToast(t(lang, "deletedToast"));
-      this._render();
-    } catch (err) {
-      this._showToast(`${t(lang, "errorPrefix")}: ${err?.message || err}`);
-    }
-  }
-
-  _openEditDialog(entryId) {
-    const entry = this._entries.find((e) => e.id === entryId);
-    if (!entry) return;
-    this._editingEntry = {
-      id: entry.id,
-      timestamp: toLocalDatetimeInputValue(entry.timestamp),
-      custom_location: entry.location?.label || "",
-      consistency: entry.consistency ?? null,
-      color: entry.color || "",
-      note: entry.note || "",
+    el.hidden = false;
+    el.firstElementChild.textContent = text;
+    const button = el.lastElementChild;
+    button.hidden = !action;
+    button.textContent = label || "";
+    button.onclick = async () => {
+      el.hidden = true;
+      try { await action(); this._refresh(); } catch (err) { this._error(err); }
     };
-    this._render();
-    const dialog = this.shadowRoot?.querySelector("dialog#edit-dialog");
-    if (dialog && !dialog.open) {
-      dialog.showModal();
-    }
+    this._toastTimer = setTimeout(() => { el.hidden = true; }, 7000);
   }
 
-  _closeEditDialog() {
-    const dialog = this.shadowRoot?.querySelector("dialog#edit-dialog");
-    if (dialog?.open) {
-      dialog.close();
-    }
-    this._editingEntry = null;
-  }
-
-  async _saveEditDialog(e) {
-    e.preventDefault();
-    if (!this._hass || !this._editingEntry) return;
-    const lang = getLang(this._hass);
-    const form = e.currentTarget;
-    const tsVal = form.querySelector("#edit-timestamp")?.value;
-    const locVal = form.querySelector("#edit-location")?.value?.trim();
-    const noteVal = form.querySelector("#edit-note")?.value ?? "";
-
-    try {
-      const payload = {
-        type: "poop_tracker/update_entry",
-        entry_id: this._editingEntry.id,
-        consistency: this._editingEntry.consistency,
-        color: this._editingEntry.color || null,
-        note: noteVal,
-        language: lang,
-      };
-      const iso = localDatetimeInputToIso(tsVal);
-      if (iso) payload.timestamp = iso;
-      if (locVal) payload.custom_location = locVal;
-
-      const res = await this._hass.callWS(payload);
-      if (res?.entry) {
-        this._entries = this._entries
-          .map((item) => (item.id === res.entry.id ? res.entry : item))
-          .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-      }
-      if (res?.stats && this._context) {
-        this._context.stats = res.stats;
-      }
-      this._closeEditDialog();
-      this._showToast(t(lang, "updatedToast"));
-      this._render();
-    } catch (err) {
-      this._showToast(`${t(lang, "errorPrefix")}: ${err?.message || err}`);
-    }
-  }
-
-  async _handleExport(fmt) {
-    if (!this._hass) return;
-    const lang = getLang(this._hass);
-    try {
-      const res = await this._hass.callWS({
-        type: "poop_tracker/export_entries",
-        format: fmt,
-      });
-      triggerDownload(
-        res.filename || `poop-tracker-export.${fmt}`,
-        res.content || "",
-        fmt === "json" ? "application/json;charset=utf-8" : "text/csv;charset=utf-8"
-      );
-    } catch (err) {
-      this._showToast(`${t(lang, "errorPrefix")}: ${err?.message || err}`);
-    }
-  }
-
-  _groupEntriesByDate(entries, lang) {
-    const groups = new Map();
-    for (const entry of entries) {
-      const heading = formatRelativeDateHeading(entry.timestamp, lang);
-      if (!groups.has(heading)) groups.set(heading, []);
-      groups.get(heading).push(entry);
-    }
-    return groups;
-  }
-
-  _renderChart(daily14d, lang) {
-    if (!Array.isArray(daily14d) || daily14d.length === 0) return "";
-    const maxVal = Math.max(1, ...daily14d.map((d) => d.count));
-    const bars = daily14d
-      .map((item) => {
-        const pct = Math.round((item.count / maxVal) * 100);
-        const dayNum = item.date.slice(8, 10);
-        return `
-          <div class="bar-col" title="${escapeHtml(item.date)}: ${item.count}">
-            <div class="bar-count">${item.count > 0 ? item.count : ""}</div>
-            <div class="bar-track">
-              <div class="bar-fill" style="height:${item.count > 0 ? Math.max(14, pct) : 4}%"></div>
-            </div>
-            <div class="bar-label">${escapeHtml(dayNum)}</div>
-          </div>
-        `;
-      })
-      .join("");
-    return `
-      <section class="card chart-card">
-        <h2>${escapeHtml(t(lang, "chartTitle"))}</h2>
-        <div class="bar-chart" role="img" aria-label="${escapeHtml(t(lang, "chartTitle"))}">
-          ${bars}
-        </div>
-      </section>
-    `;
-  }
-
-  _renderBristolPicker(selectedValue, lang, dataAttr = "data-bristol") {
-    return `
-      <div class="bristol-grid" role="radiogroup" aria-label="${escapeHtml(t(lang, "consistencyLabel"))}">
-        ${BRISTOL_TYPES.map((b) => {
-          const info = b[lang] || b.en;
-          const active = Number(selectedValue) === b.value;
-          return `
-            <button
-              type="button"
-              class="bristol-btn tone-${b.tone} ${active ? "active" : ""}"
-              ${dataAttr}="${b.value}"
-              aria-pressed="${active ? "true" : "false"}"
-            >
-              <span class="bristol-num">${b.value}</span>
-              <span class="bristol-label">${escapeHtml(info.label)}</span>
-              <span class="bristol-desc">${escapeHtml(info.desc)}</span>
-            </button>
-          `;
-        }).join("")}
-      </div>
-    `;
-  }
-
-  _renderColorPicker(selectedKey, lang, dataAttr = "data-color") {
-    return `
-      <div class="color-grid" role="radiogroup" aria-label="${escapeHtml(t(lang, "colorLabel"))}">
-        ${COLOR_OPTIONS.map((c) => {
-          const label = c[lang] || c.en;
-          const active = selectedKey === c.key;
-          return `
-            <button
-              type="button"
-              class="color-btn ${active ? "active" : ""}"
-              ${dataAttr}="${c.key}"
-              aria-pressed="${active ? "true" : "false"}"
-            >
-              <span class="color-dot" style="background:${c.hex}"></span>
-              <span>${escapeHtml(label)}</span>
-            </button>
-          `;
-        }).join("")}
-      </div>
-    `;
-  }
-
-  _render() {
-    const lang = getLang(this._hass);
-    const ctx = this._context;
-    const stats = ctx?.stats || {
-      today: 0,
-      last_7_days: 0,
-      last_30_days: 0,
-      avg_consistency_30d: null,
-      daily_14d: [],
-    };
-    const presets = ctx?.location_presets || [];
-    const liveZone = ctx?.live_location?.zone || t(lang, "locationUnknown");
-    const userName = ctx?.user_name || this._hass?.user?.name || "";
-    const grouped = this._groupEntriesByDate(this._entries, lang);
-
+  // ---------- Frame: built once, so typing is never interrupted ----------
+  _build() {
+    const L = tx(this._lang);
+    const lang = this._lang;
     this.shadowRoot.innerHTML = `
-      <style>
-        :host {
-          display: block;
-          min-height: 100vh;
-          background: var(--primary-background-color, #fafafa);
-          color: var(--primary-text-color, #212121);
-          font-family: var(--paper-font-body1_-_font-family, Roboto, system-ui, sans-serif);
-        }
-        * { box-sizing: border-box; }
-        .topbar {
-          position: sticky;
-          top: 0;
-          z-index: 10;
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          padding: 12px 20px;
-          background: var(--app-header-background-color, var(--primary-color, #03a9f4));
-          color: var(--app-header-text-color, #fff);
-          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
-        }
-        .menu-btn {
-          background: transparent;
-          border: none;
-          color: inherit;
-          cursor: pointer;
-          padding: 8px;
-          border-radius: 50%;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .topbar-title {
-          flex: 1;
-          min-width: 0;
-        }
-        .topbar-title h1 {
-          margin: 0;
-          font-size: 1.2rem;
-          font-weight: 600;
-        }
-        .topbar-sub {
-          font-size: 0.8rem;
-          opacity: 0.9;
-        }
-        .privacy-pill {
-          font-size: 0.75rem;
-          padding: 4px 10px;
-          border-radius: 999px;
-          background: rgba(255, 255, 255, 0.18);
-          white-space: nowrap;
-        }
-        .container {
-          max-width: 880px;
-          margin: 0 auto;
-          padding: 16px;
-          display: grid;
-          gap: 16px;
-        }
-        .card {
-          background: var(--card-background-color, #fff);
-          border-radius: var(--ha-card-border-radius, 12px);
-          border: 1px solid var(--ha-card-border-color, var(--divider-color, rgba(0,0,0,0.12)));
-          box-shadow: var(--ha-card-box-shadow, 0 1px 3px rgba(0,0,0,0.08));
-          padding: 18px;
-        }
-        .card h2 {
-          margin: 0 0 12px;
-          font-size: 1rem;
-          font-weight: 600;
-        }
-        .location-banner {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 8px;
-          padding: 10px 14px;
-          border-radius: 10px;
-          background: var(--secondary-background-color, rgba(0,0,0,0.04));
-          margin-bottom: 12px;
-          font-size: 0.9rem;
-        }
-        .location-badge {
-          font-weight: 600;
-          color: var(--primary-color, #03a9f4);
-        }
-        .chip-row {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 8px;
-          margin-bottom: 12px;
-        }
-        .chip {
-          border: 1px solid var(--divider-color, rgba(0,0,0,0.18));
-          background: transparent;
-          color: var(--primary-text-color);
-          border-radius: 999px;
-          padding: 8px 14px;
-          font-size: 0.85rem;
-          cursor: pointer;
-          min-height: 38px;
-          transition: background 0.15s, border-color 0.15s, color 0.15s;
-        }
-        .chip.active {
-          background: var(--primary-color, #03a9f4);
-          border-color: var(--primary-color, #03a9f4);
-          color: var(--text-primary-color, #fff);
-          font-weight: 600;
-        }
-        .text-input {
-          width: 100%;
-          padding: 10px 12px;
-          border-radius: 8px;
-          border: 1px solid var(--divider-color, rgba(0,0,0,0.22));
-          background: var(--primary-background-color, transparent);
-          color: var(--primary-text-color);
-          font: inherit;
-          font-size: 0.92rem;
-        }
-        .primary-btn {
-          width: 100%;
-          min-height: 52px;
-          border: none;
-          border-radius: 12px;
-          background: var(--primary-color, #03a9f4);
-          color: var(--text-primary-color, #fff);
-          font: inherit;
-          font-size: 1.05rem;
-          font-weight: 600;
-          cursor: pointer;
-          margin-top: 12px;
-          transition: filter 0.15s, transform 0.1s;
-        }
-        .primary-btn:hover { filter: brightness(1.06); }
-        .primary-btn:active { transform: scale(0.99); }
-        .primary-btn:disabled { opacity: 0.6; cursor: wait; }
-        details.optional-box {
-          margin-top: 14px;
-          border-top: 1px solid var(--divider-color, rgba(0,0,0,0.1));
-          padding-top: 12px;
-        }
-        details.optional-box summary {
-          cursor: pointer;
-          font-weight: 500;
-          font-size: 0.92rem;
-          color: var(--secondary-text-color);
-          user-select: none;
-          padding: 4px 0;
-        }
-        .field-group {
-          margin-top: 14px;
-        }
-        .field-label {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          font-size: 0.85rem;
-          font-weight: 600;
-          margin-bottom: 8px;
-          color: var(--secondary-text-color);
-        }
-        .link-btn {
-          background: none;
-          border: none;
-          color: var(--primary-color, #03a9f4);
-          cursor: pointer;
-          font-size: 0.8rem;
-          padding: 2px 4px;
-        }
-        .bristol-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-          gap: 8px;
-        }
-        .bristol-btn {
-          display: flex;
-          flex-direction: column;
-          align-items: flex-start;
-          gap: 2px;
-          padding: 8px 10px;
-          border-radius: 10px;
-          border: 1px solid var(--divider-color, rgba(0,0,0,0.18));
-          background: transparent;
-          color: var(--primary-text-color);
-          text-align: left;
-          cursor: pointer;
-          font: inherit;
-        }
-        .bristol-btn.active {
-          border-width: 2px;
-          border-color: var(--primary-color, #03a9f4);
-          background: color-mix(in srgb, var(--primary-color, #03a9f4) 12%, transparent);
-        }
-        .bristol-num {
-          font-weight: 700;
-          font-size: 0.95rem;
-        }
-        .bristol-label {
-          font-size: 0.82rem;
-          font-weight: 600;
-        }
-        .bristol-desc {
-          font-size: 0.72rem;
-          color: var(--secondary-text-color);
-          line-height: 1.25;
-        }
-        .color-grid {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 8px;
-        }
-        .color-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          padding: 7px 12px;
-          border-radius: 999px;
-          border: 1px solid var(--divider-color, rgba(0,0,0,0.18));
-          background: transparent;
-          color: var(--primary-text-color);
-          cursor: pointer;
-          font: inherit;
-          font-size: 0.84rem;
-        }
-        .color-btn.active {
-          border-color: var(--primary-color, #03a9f4);
-          background: color-mix(in srgb, var(--primary-color, #03a9f4) 14%, transparent);
-          font-weight: 600;
-        }
-        .color-dot {
-          width: 14px;
-          height: 14px;
-          border-radius: 50%;
-          border: 1px solid rgba(0, 0, 0, 0.25);
-          flex-shrink: 0;
-        }
-        .stats-grid {
-          display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 10px;
-        }
-        @media (max-width: 600px) {
-          .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        }
-        .stat-box {
-          padding: 12px;
-          border-radius: 10px;
-          background: var(--secondary-background-color, rgba(0,0,0,0.04));
-          text-align: center;
-        }
-        .stat-val {
-          font-size: 1.5rem;
-          font-weight: 700;
-          line-height: 1.2;
-        }
-        .stat-lbl {
-          font-size: 0.78rem;
-          color: var(--secondary-text-color);
-          margin-top: 4px;
-        }
-        .bar-chart {
-          display: grid;
-          grid-template-columns: repeat(14, minmax(0, 1fr));
-          gap: 4px;
-          align-items: end;
-          height: 110px;
-          padding-top: 8px;
-        }
-        .bar-col {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          height: 100%;
-          gap: 4px;
-        }
-        .bar-count {
-          font-size: 0.7rem;
-          height: 14px;
-          color: var(--secondary-text-color);
-        }
-        .bar-track {
-          flex: 1;
-          width: 100%;
-          max-width: 24px;
-          display: flex;
-          align-items: flex-end;
-          background: var(--secondary-background-color, rgba(0,0,0,0.04));
-          border-radius: 6px;
-          overflow: hidden;
-        }
-        .bar-fill {
-          width: 100%;
-          background: var(--primary-color, #03a9f4);
-          border-radius: 6px 6px 0 0;
-          transition: height 0.2s ease;
-        }
-        .bar-label {
-          font-size: 0.68rem;
-          color: var(--secondary-text-color);
-        }
-        .history-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 8px;
-          margin-bottom: 12px;
-        }
-        .history-header h2 { margin: 0; }
-        .export-btns {
-          display: flex;
-          gap: 8px;
-        }
-        .secondary-btn {
-          border: 1px solid var(--divider-color, rgba(0,0,0,0.22));
-          background: transparent;
-          color: var(--primary-text-color);
-          border-radius: 8px;
-          padding: 6px 12px;
-          font: inherit;
-          font-size: 0.82rem;
-          cursor: pointer;
-        }
-        .day-heading {
-          font-size: 0.82rem;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
-          color: var(--secondary-text-color);
-          margin: 14px 0 8px;
-        }
-        .entry-row {
-          display: flex;
-          align-items: flex-start;
-          justify-content: space-between;
-          gap: 12px;
-          padding: 12px;
-          border-radius: 10px;
-          border: 1px solid var(--divider-color, rgba(0,0,0,0.1));
-          margin-bottom: 8px;
-        }
-        .entry-main {
-          min-width: 0;
-          flex: 1;
-        }
-        .entry-top {
-          display: flex;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 8px;
-          font-weight: 600;
-        }
-        .entry-time {
-          font-variant-numeric: tabular-nums;
-        }
-        .entry-loc {
-          color: var(--secondary-text-color);
-          font-weight: 500;
-        }
-        .entry-meta {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 6px;
-          margin-top: 6px;
-        }
-        .badge {
-          display: inline-flex;
-          align-items: center;
-          gap: 5px;
-          font-size: 0.78rem;
-          padding: 3px 9px;
-          border-radius: 999px;
-          background: var(--secondary-background-color, rgba(0,0,0,0.06));
-        }
-        .badge.tone-ideal { background: rgba(76, 175, 80, 0.16); }
-        .badge.tone-firm { background: rgba(255, 152, 0, 0.18); }
-        .badge.tone-soft { background: rgba(3, 169, 244, 0.16); }
-        .badge.tone-loose { background: rgba(244, 67, 54, 0.16); }
-        .entry-note {
-          margin-top: 6px;
-          font-size: 0.85rem;
-          color: var(--secondary-text-color);
-        }
-        .entry-actions {
-          display: flex;
-          gap: 4px;
-          flex-shrink: 0;
-        }
-        .icon-btn {
-          border: none;
-          background: transparent;
-          color: var(--secondary-text-color);
-          cursor: pointer;
-          padding: 6px 8px;
-          border-radius: 8px;
-          font-size: 0.82rem;
-        }
-        .icon-btn:hover {
-          background: var(--secondary-background-color, rgba(0,0,0,0.06));
-          color: var(--primary-text-color);
-        }
-        .icon-btn.danger:hover { color: var(--error-color, #db4437); }
-        .empty-state {
-          text-align: center;
-          padding: 28px 12px;
-          color: var(--secondary-text-color);
-        }
-        dialog#edit-dialog {
-          border: none;
-          border-radius: 14px;
-          padding: 0;
-          max-width: 540px;
-          width: calc(100% - 32px);
-          background: var(--card-background-color, #fff);
-          color: var(--primary-text-color);
-          box-shadow: 0 12px 36px rgba(0,0,0,0.28);
-        }
-        dialog#edit-dialog::backdrop {
-          background: rgba(0, 0, 0, 0.5);
-        }
-        .dialog-inner {
-          padding: 20px;
-          display: grid;
-          gap: 12px;
-        }
-        .dialog-actions {
-          display: flex;
-          justify-content: flex-end;
-          gap: 8px;
-          margin-top: 8px;
-        }
-        .toast {
-          position: fixed;
-          bottom: 20px;
-          left: 50%;
-          transform: translateX(-50%) translateY(16px);
-          background: #323232;
-          color: #fff;
-          padding: 10px 18px;
-          border-radius: 999px;
-          font-size: 0.88rem;
-          opacity: 0;
-          pointer-events: none;
-          transition: opacity 0.2s, transform 0.2s;
-          z-index: 100;
-        }
-        .toast.visible {
-          opacity: 1;
-          transform: translateX(-50%) translateY(0);
-        }
-      </style>
-
-      <header class="topbar">
-        ${
-          this._narrow
-            ? `<button class="menu-btn" id="menu-toggle" aria-label="Menu">☰</button>`
-            : ""
-        }
-        <div class="topbar-title">
-          <h1>${escapeHtml(t(lang, "title"))}</h1>
-          ${
-            userName
-              ? `<div class="topbar-sub">${escapeHtml(t(lang, "subtitle"))} ${escapeHtml(userName)}</div>`
-              : ""
-          }
-        </div>
-        <span class="privacy-pill">🔒 ${escapeHtml(t(lang, "privacyBadge"))}</span>
+      <style>${SHARED_CSS}${CSS}</style>
+      <header>
+        <button id="menu" aria-label="Menu" ${this._narrow ? "" : "hidden"}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <h1 id="title"></h1><span class="soft" id="status" aria-live="polite"></span>
       </header>
-
-      <main class="container">
-        <section class="card">
-          <div class="location-banner">
-            <span>📍 ${escapeHtml(t(lang, "detectedLocation"))}</span>
-            <span class="location-badge">${escapeHtml(liveZone)}</span>
-          </div>
-
-          ${
-            presets.length > 0
-              ? `
-                <div class="field-label"><span>${escapeHtml(t(lang, "roomOptional"))}</span></div>
-                <div class="chip-row">
-                  ${presets
-                    .map(
-                      (p) => `
-                        <button
-                          type="button"
-                          class="chip ${this._selectedRoom === p ? "active" : ""}"
-                          data-room="${escapeHtml(p)}"
-                        >${escapeHtml(p)}</button>
-                      `
-                    )
-                    .join("")}
-                </div>
-              `
-              : ""
-          }
-
-          <input
-            type="text"
-            class="text-input"
-            id="custom-location"
-            placeholder="${escapeHtml(t(lang, "customLocationPlaceholder"))}"
-            value="${escapeHtml(this._customLocation)}"
-          />
-
-          <button type="button" class="primary-btn" id="log-now-btn" ${
-            this._saving ? "disabled" : ""
-          }>
-            ${escapeHtml(this._saving ? t(lang, "saving") : t(lang, "quickLog"))}
-          </button>
-
-          <details class="optional-box" id="optional-details" ${
-            this._detailsOpen ? "open" : ""
-          }>
-            <summary>${escapeHtml(t(lang, "detailsToggle"))}</summary>
-
-            <div class="field-group">
-              <div class="field-label">
-                <span>${escapeHtml(t(lang, "consistencyLabel"))}</span>
-                ${
-                  this._selectedConsistency
-                    ? `<button type="button" class="link-btn" id="clear-bristol">${escapeHtml(
-                        t(lang, "clearSelection")
-                      )}</button>`
-                    : ""
-                }
-              </div>
-              ${this._renderBristolPicker(this._selectedConsistency, lang, "data-bristol")}
-            </div>
-
-            <div class="field-group">
-              <div class="field-label">
-                <span>${escapeHtml(t(lang, "colorLabel"))}</span>
-                ${
-                  this._selectedColor
-                    ? `<button type="button" class="link-btn" id="clear-color">${escapeHtml(
-                        t(lang, "clearSelection")
-                      )}</button>`
-                    : ""
-                }
-              </div>
-              ${this._renderColorPicker(this._selectedColor, lang, "data-color")}
-            </div>
-
-            <div class="field-group">
-              <label class="field-label" for="custom-timestamp">${escapeHtml(
-                t(lang, "timeLabel")
-              )}</label>
-              <input
-                type="datetime-local"
-                class="text-input"
-                id="custom-timestamp"
-                value="${escapeHtml(this._customTimestamp)}"
-              />
-            </div>
-
-            <div class="field-group">
-              <label class="field-label" for="entry-note">${escapeHtml(
-                t(lang, "noteLabel")
-              )}</label>
-              <input
-                type="text"
-                class="text-input"
-                id="entry-note"
-                maxlength="500"
-                placeholder="${escapeHtml(t(lang, "notePlaceholder"))}"
-                value="${escapeHtml(this._note)}"
-              />
-            </div>
-          </details>
+      <main>
+        <section id="logview" role="tabpanel" aria-labelledby="tab0">
+          <div class="scene">${sceneSvg(esc(L.scene))}</div>
+          <form class="form" id="form">
+            <fieldset><legend>${esc(L.howFirm)}<span id="kindhint"></span></legend><div class="kinds">${BRISTOL_TYPES.map((b) =>
+              `<button type="button" data-type="${b.value}" aria-label="${esc(`${L.kinds[b.value - 1]}, ${b[lang].short}, ${b[lang].desc}`)}">${kindIcon(b.value)}${esc(L.kinds[b.value - 1])}</button>`).join("")}</div></fieldset>
+            <fieldset><legend>${esc(L.whatColor)}<span id="colorhint"></span></legend><div class="swatches">${COLOR_OPTIONS.map((c) =>
+              `<button type="button" data-color="${c.key}" aria-label="${esc(c[lang])}"><i style="--c:${c.hex}"></i></button>`).join("")}</div></fieldset>
+            <p class="warn" id="warn" hidden></p>
+            <fieldset id="roomset"><legend>${esc(L.where)}<span id="roomhint"></span></legend><div class="chips" id="rooms"></div></fieldset>
+            <details id="more"><summary>${esc(L.more)}</summary><div class="extra">
+              <label for="time"><span id="timelabel"></span><input type="datetime-local" id="time"></label>
+              <label for="place">${esc(L.customPlace)}<input id="place" maxlength="120" autocomplete="off" placeholder="${esc(t(lang, "customLocationPlaceholder"))}"></label>
+              <label for="note">${esc(t(lang, "noteLabel"))}<input id="note" maxlength="500" autocomplete="off" placeholder="${esc(t(lang, "notePlaceholder"))}"></label>
+            </div></details>
+            <div class="actions"><button type="button" class="quiet" id="cancel" hidden>${esc(t(lang, "cancel"))}</button><button type="button" class="quiet" id="delete" hidden></button><button class="main" id="save"></button></div>
+          </form>
         </section>
-
-        <section class="card">
-          <div class="stats-grid">
-            <div class="stat-box">
-              <div class="stat-val">${stats.today ?? 0}</div>
-              <div class="stat-lbl">${escapeHtml(t(lang, "statsToday"))}</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-val">${stats.last_7_days ?? 0}</div>
-              <div class="stat-lbl">${escapeHtml(t(lang, "stats7d"))}</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-val">${stats.last_30_days ?? 0}</div>
-              <div class="stat-lbl">${escapeHtml(t(lang, "stats30d"))}</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-val">${stats.avg_consistency_30d ?? "–"}</div>
-              <div class="stat-lbl">${escapeHtml(t(lang, "statsAvgBristol"))}</div>
-            </div>
-          </div>
-        </section>
-
-        ${this._renderChart(stats.daily_14d, lang)}
-
-        <section class="card">
-          <div class="history-header">
-            <h2>${escapeHtml(t(lang, "historyTitle"))}</h2>
-            <div class="export-btns">
-              <button type="button" class="secondary-btn" id="export-csv">${escapeHtml(
-                t(lang, "exportCsv")
-              )}</button>
-              <button type="button" class="secondary-btn" id="export-json">${escapeHtml(
-                t(lang, "exportJson")
-              )}</button>
-            </div>
-          </div>
-
-          ${
-            this._loading
-              ? `<div class="empty-state">…</div>`
-              : this._entries.length === 0
-              ? `<div class="empty-state">${escapeHtml(t(lang, "emptyHistory"))}</div>`
-              : Array.from(grouped.entries())
-                  .map(
-                    ([dayLabel, items]) => `
-                      <div class="day-heading">${escapeHtml(dayLabel)}</div>
-                      ${items
-                        .map((entry) => {
-                          const bristol = getBristolInfo(entry.consistency, lang);
-                          const color = getColorInfo(entry.color, lang);
-                          return `
-                            <article class="entry-row">
-                              <div class="entry-main">
-                                <div class="entry-top">
-                                  <span class="entry-time">${escapeHtml(
-                                    formatTime(entry.timestamp, lang)
-                                  )}</span>
-                                  <span class="entry-loc">📍 ${escapeHtml(
-                                    entry.location?.label || "–"
-                                  )}</span>
-                                </div>
-                                ${
-                                  bristol || color
-                                    ? `
-                                      <div class="entry-meta">
-                                        ${
-                                          bristol
-                                            ? `<span class="badge tone-${bristol.tone}">${escapeHtml(
-                                                bristol.short
-                                              )} · ${escapeHtml(bristol.label)}</span>`
-                                            : ""
-                                        }
-                                        ${
-                                          color
-                                            ? `<span class="badge"><span class="color-dot" style="background:${color.hex}"></span>${escapeHtml(
-                                                color.label
-                                              )}</span>`
-                                            : ""
-                                        }
-                                      </div>
-                                    `
-                                    : ""
-                                }
-                                ${
-                                  entry.note
-                                    ? `<div class="entry-note">${escapeHtml(entry.note)}</div>`
-                                    : ""
-                                }
-                              </div>
-                              <div class="entry-actions">
-                                <button type="button" class="icon-btn" data-edit="${escapeHtml(
-                                  entry.id
-                                )}">${escapeHtml(t(lang, "edit"))}</button>
-                                <button type="button" class="icon-btn danger" data-delete="${escapeHtml(
-                                  entry.id
-                                )}">${escapeHtml(t(lang, "delete"))}</button>
-                              </div>
-                            </article>
-                          `;
-                        })
-                        .join("")}
-                    `
-                  )
-                  .join("")
-          }
+        <section id="review" role="tabpanel" aria-labelledby="tab1" hidden>
+          <div class="seg" id="seg" role="group"></div>
+          <div class="step"><button id="prev" aria-label="${esc(L.earlier)}">‹</button><h2 id="span"></h2><button id="next" aria-label="${esc(L.later)}">›</button></div>
+          <div class="cols"><div class="stack"><div class="card" id="chart"></div><div class="card" id="stats"></div></div><div class="card" id="logbook"></div></div>
+          <div class="exports" id="exports"><button class="quiet" data-export="csv">${esc(t(lang, "exportCsv"))}</button><button class="quiet" data-export="json">${esc(t(lang, "exportJson"))}</button></div>
+          <small style="text-align:center">${esc(t(lang, "privacyBadge"))}</small>
         </section>
       </main>
-
-      <dialog id="edit-dialog">
-        ${
-          this._editingEntry
-            ? `
-              <form class="dialog-inner" id="edit-form">
-                <h2>${escapeHtml(t(lang, "editEntryTitle"))}</h2>
-                <div>
-                  <label class="field-label" for="edit-timestamp">${escapeHtml(
-                    t(lang, "timeLabel")
-                  )}</label>
-                  <input type="datetime-local" class="text-input" id="edit-timestamp" value="${escapeHtml(
-                    this._editingEntry.timestamp
-                  )}" />
-                </div>
-                <div>
-                  <label class="field-label" for="edit-location">${escapeHtml(
-                    t(lang, "roomOptional")
-                  )}</label>
-                  <input type="text" class="text-input" id="edit-location" value="${escapeHtml(
-                    this._editingEntry.custom_location
-                  )}" />
-                </div>
-                <div>
-                  <div class="field-label"><span>${escapeHtml(
-                    t(lang, "consistencyLabel")
-                  )}</span></div>
-                  ${this._renderBristolPicker(
-                    this._editingEntry.consistency,
-                    lang,
-                    "data-edit-bristol"
-                  )}
-                </div>
-                <div>
-                  <div class="field-label"><span>${escapeHtml(
-                    t(lang, "colorLabel")
-                  )}</span></div>
-                  ${this._renderColorPicker(
-                    this._editingEntry.color,
-                    lang,
-                    "data-edit-color"
-                  )}
-                </div>
-                <div>
-                  <label class="field-label" for="edit-note">${escapeHtml(
-                    t(lang, "noteLabel")
-                  )}</label>
-                  <input type="text" class="text-input" id="edit-note" maxlength="500" value="${escapeHtml(
-                    this._editingEntry.note
-                  )}" />
-                </div>
-                <div class="dialog-actions">
-                  <button type="button" class="secondary-btn" id="edit-cancel">${escapeHtml(
-                    t(lang, "cancel")
-                  )}</button>
-                  <button type="submit" class="secondary-btn" style="background:var(--primary-color,#03a9f4);color:#fff;border-color:transparent;">
-                    ${escapeHtml(t(lang, "saveChanges"))}
-                  </button>
-                </div>
-              </form>
-            `
-            : ""
-        }
-      </dialog>
-
-      <div class="toast ${this._toast ? "visible" : ""}" role="status" aria-live="polite">
-        ${escapeHtml(this._toast)}
-      </div>
-    `;
-
-    this._bindEvents();
+      <nav><div role="tablist">
+        <button role="tab" id="tab0" aria-controls="logview"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>${esc(L.tabLog)}</button>
+        <button role="tab" id="tab1" aria-controls="review"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>${esc(L.tabReview)}</button>
+      </div></nav>
+      <div class="toast" id="toast" role="status" hidden><span></span><button></button></div>`;
+    this._bind();
+    this._rooms();
+    this._refresh();
   }
 
-  _bindEvents() {
-    const root = this.shadowRoot;
-    root.querySelector("#menu-toggle")?.addEventListener("click", () => {
-      this.dispatchEvent(
-        new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })
-      );
+  _bind() {
+    const on = (id, type, fn) => this._$(id).addEventListener(type, fn);
+    on("menu", "click", () => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true })));
+    on("tab0", "click", () => { if (this._editing) this._reset(); this._show(0); });
+    on("tab1", "click", () => { if (this._editing) this._reset(); this._show(1); });
+    on("form", "click", (ev) => {
+      const b = ev.target.closest("button");
+      if (!b) return;
+      const f = this._form;
+      if (b.dataset.type) f.type = f.type === Number(b.dataset.type) ? null : Number(b.dataset.type);
+      else if (b.dataset.color) f.color = f.color === b.dataset.color ? "" : b.dataset.color;
+      else if (b.dataset.room) f.room = f.room === b.dataset.room ? "" : b.dataset.room;
+      else return;
+      this._drawForm();
+      bounce(this._$("pile"));
     });
-
-    root.querySelector("#log-now-btn")?.addEventListener("click", () => {
-      this._handleQuickLog();
+    on("form", "submit", (ev) => { ev.preventDefault(); this._save(); });
+    on("cancel", "click", () => { this._reset(); this._show(1); });
+    on("delete", "click", async () => {
+      if (!this._confirmDelete) { this._confirmDelete = true; this._drawForm(); return; }
+      try {
+        await this._remove(this._editing.id);
+        this._reset();
+        this._show(1);
+        this._toast(tx(this._lang).removed);
+      } catch (err) { this._error(err); }
     });
-
-    root.querySelector("#optional-details")?.addEventListener("toggle", (e) => {
-      this._detailsOpen = e.currentTarget.open;
+    on("seg", "click", (ev) => {
+      const b = ev.target.closest("[data-mode]");
+      if (!b) return;
+      this._mode = b.dataset.mode;
+      this._offset = 0;
+      this._shown = 30;
+      try { localStorage.setItem(MODE_KEY, this._mode); } catch { /* optional */ }
+      this._drawReview();
     });
-
-    root.querySelector("#custom-location")?.addEventListener("input", (e) => {
-      this._customLocation = e.target.value;
+    const step = (n) => () => { this._offset += n; this._shown = 30; this._drawReview(); };
+    on("prev", "click", step(-1));
+    on("next", "click", step(1));
+    on("logbook", "click", (ev) => {
+      if (ev.target.closest("#showmore")) { this._shown += 60; this._drawReview(); return; }
+      const b = ev.target.closest("[data-id]");
+      const entry = b && this._entries.find((e) => e.id === b.dataset.id);
+      if (entry) this._edit(entry);
     });
-
-    root.querySelector("#custom-timestamp")?.addEventListener("change", (e) => {
-      this._customTimestamp = e.target.value;
+    on("exports", "click", async (ev) => {
+      const format = ev.target.closest("[data-export]")?.dataset.export;
+      if (!format) return;
+      try {
+        const res = await this._hass.callWS({ type: "poop_tracker/export_entries", format });
+        // The BOM makes Excel read umlauts correctly
+        triggerDownload(res.filename, (format === "csv" ? "\ufeff" : "") + res.content, format === "json" ? "application/json;charset=utf-8" : "text/csv;charset=utf-8");
+      } catch (err) { this._error(err); }
     });
+  }
 
-    root.querySelector("#entry-note")?.addEventListener("input", (e) => {
-      this._note = e.target.value;
-    });
+  _show(tab) {
+    this._tab = tab;
+    this._$("logview").hidden = tab !== 0;
+    this._$("review").hidden = tab !== 1;
+    this.shadowRoot.querySelector("main").scrollTop = 0;
+    this._refresh();
+  }
 
-    root.querySelectorAll("[data-room]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const room = btn.getAttribute("data-room");
-        this._selectedRoom = this._selectedRoom === room ? "" : room;
-        this._render();
-      });
-    });
+  _refresh() {
+    if (!this._$("form")) return;
+    this._$("tab0").setAttribute("aria-selected", this._tab === 0);
+    this._$("tab1").setAttribute("aria-selected", this._tab === 1);
+    this._drawForm();
+    if (this._tab === 1) this._drawReview();
+  }
 
-    root.querySelectorAll("[data-bristol]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const val = Number(btn.getAttribute("data-bristol"));
-        this._selectedConsistency = this._selectedConsistency === val ? null : val;
-        this._render();
-      });
-    });
+  // ---------- Log ----------
+  _rooms() {
+    const el = this._$("rooms");
+    if (!el) return;
+    el.innerHTML = (this._context?.location_presets || []).map((r) => `<button type="button" data-room="${esc(r)}">${esc(r)}</button>`).join("");
+  }
 
-    root.querySelector("#clear-bristol")?.addEventListener("click", () => {
-      this._selectedConsistency = null;
-      this._render();
-    });
+  _drawForm() {
+    const L = tx(this._lang);
+    const f = this._form;
+    const kind = getBristolInfo(f.type, this._lang);
+    const color = getColorInfo(f.color, this._lang);
+    const press = (sel, key, value) => this.shadowRoot.querySelectorAll(sel).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[key]) === String(value)));
+    press("[data-type]", "type", f.type);
+    press("[data-color]", "color", f.color);
+    press("[data-room]", "room", f.room);
+    this._$("kindhint").textContent = kind ? `${kind.short}: ${kind.desc}` : L.optional;
+    this._$("colorhint").textContent = color ? color.label : L.optional;
+    this._$("roomhint").textContent = this._context?.live_location?.zone || "";
+    this._$("roomset").hidden = Boolean(this._editing) || !this._context?.location_presets?.length;
+    this._$("pile").innerHTML = scenePile(f.type, color);
+    this._$("timelabel").textContent = this._editing ? L.when : L.timeHint;
+    const alert = L.alerts[f.color];
+    this._$("warn").hidden = !alert;
+    this._$("warn").textContent = alert || "";
+    this._$("title").textContent = this._editing ? L.editTitle : t(this._lang, "title");
+    this._$("cancel").hidden = this._$("delete").hidden = !this._editing;
+    this._$("cancel").hidden ||= this._confirmDelete;
+    this._$("delete").textContent = this._confirmDelete ? L.sure : t(this._lang, "delete");
+    this._$("save").disabled = !this._ready || this._saving;
+    this._$("save").textContent = !this._ready ? "…" : this._saving ? t(this._lang, "saving") : this._editing ? t(this._lang, "saveChanges") : L.log;
 
-    root.querySelectorAll("[data-color]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const val = btn.getAttribute("data-color");
-        this._selectedColor = this._selectedColor === val ? "" : val;
-        this._render();
-      });
-    });
+    const today = dayKey(Date.now());
+    const n = this._entries.filter((e) => dayKey(e.timestamp) === today).length;
+    const gap = this._entries.length ? today - dayKey(this._entries[0].timestamp) : 0;
+    this._$("status").textContent = !this._ready ? "" : n ? L.todayCount(n) : gap > 1 ? L.silence(gap) : L.throneFree;
+  }
 
-    root.querySelector("#clear-color")?.addEventListener("click", () => {
-      this._selectedColor = "";
-      this._render();
-    });
+  _reset() {
+    this._editing = null;
+    this._confirmDelete = false;
+    this._form = { ...this._blank(), room: this._form.room };
+    for (const id of ["time", "place", "note"]) this._$(id).value = "";
+    this._$("more").open = false;
+  }
 
-    root.querySelectorAll("[data-edit]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        this._openEditDialog(btn.getAttribute("data-edit"));
-      });
-    });
+  _edit(entry) {
+    this._editing = entry;
+    this._confirmDelete = false;
+    this._form = { type: entry.consistency ?? null, color: entry.color || "", room: this._form.room };
+    this._$("time").value = toLocalDatetimeInputValue(entry.timestamp);
+    this._$("place").value = entry.location?.label || "";
+    this._$("note").value = entry.note || "";
+    this._$("more").open = true;
+    this._show(0);
+  }
 
-    root.querySelectorAll("[data-delete]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        this._handleDelete(btn.getAttribute("data-delete"));
-      });
-    });
+  async _save() {
+    if (this._saving || !this._ready) return;
+    const L = tx(this._lang);
+    const f = this._form;
+    const old = this._editing;
+    const time = this._$("time").value;
+    const place = this._$("place").value.trim();
+    const iso = time ? localDatetimeInputToIso(time) : null;
+    if ((time || old) && !iso) { this._toast(L.badTime); return; }
+    if (iso && new Date(iso) > Date.now() + 6e4) { this._toast(L.future); return; }
 
-    root.querySelector("#export-csv")?.addEventListener("click", () => {
-      this._handleExport("csv");
-    });
-
-    root.querySelector("#export-json")?.addEventListener("click", () => {
-      this._handleExport("json");
-    });
-
-    const dialog = root.querySelector("dialog#edit-dialog");
-    if (dialog) {
-      dialog.addEventListener("click", (e) => {
-        if (e.target === dialog) this._closeEditDialog();
-      });
-      root.querySelector("#edit-cancel")?.addEventListener("click", () => {
-        this._closeEditDialog();
-      });
-      root.querySelector("#edit-form")?.addEventListener("submit", (e) => {
-        this._saveEditDialog(e);
-      });
-      root.querySelectorAll("[data-edit-bristol]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const val = Number(btn.getAttribute("data-edit-bristol"));
-          if (this._editingEntry) {
-            this._editingEntry.consistency =
-              this._editingEntry.consistency === val ? null : val;
-            this._render();
-            const reopened = this.shadowRoot?.querySelector("dialog#edit-dialog");
-            if (reopened && !reopened.open) reopened.showModal();
-          }
-        });
-      });
-      root.querySelectorAll("[data-edit-color]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const val = btn.getAttribute("data-edit-color");
-          if (this._editingEntry) {
-            this._editingEntry.color = this._editingEntry.color === val ? "" : val;
-            this._render();
-            const reopened = this.shadowRoot?.querySelector("dialog#edit-dialog");
-            if (reopened && !reopened.open) reopened.showModal();
-          }
-        });
-      });
+    const msg = { consistency: f.type, color: f.color || null, note: this._$("note").value.trim(), language: this._lang };
+    if (old) {
+      // Only send what changed: a new place would also replace the stored zone and coordinates.
+      if (time !== toLocalDatetimeInputValue(old.timestamp)) msg.timestamp = iso;
+      if (place && place !== (old.location?.label || "")) msg.custom_location = place;
+    } else {
+      if (iso) msg.timestamp = iso;
+      if (f.room) msg.room = f.room;
+      if (place) msg.custom_location = place;
     }
+
+    this._saving = true;
+    this._drawForm();
+    try {
+      const res = await this._hass.callWS(old
+        ? { type: "poop_tracker/update_entry", entry_id: old.id, ...msg }
+        : { type: "poop_tracker/add_entry", ...msg });
+      this._put(res.entry);
+      this._reset();
+      if (old) { this._show(1); this._toast(L.changed); }
+      else this._toast(`${f.type ? L.quips[f.type - 1] : L.quip} ${L.logged}`, () => this._remove(res.entry.id), L.undo);
+    } catch (err) {
+      this._error(err);
+    } finally {
+      this._saving = false;
+      this._refresh();
+    }
+  }
+
+  // ---------- Review ----------
+  _range() {
+    const now = midnight(Date.now());
+    const o = this._offset;
+    if (this._mode === "week") { const s = addDays(now, -((now.getDay() + 6) % 7) + o * 7); return [s, addDays(s, 7)]; }
+    if (this._mode === "month") return [new Date(now.getFullYear(), now.getMonth() + o, 1), new Date(now.getFullYear(), now.getMonth() + o + 1, 1)];
+    return [new Date(now.getFullYear() + o, 0, 1), new Date(now.getFullYear() + o + 1, 0, 1)];
+  }
+
+  _drawReview() {
+    const L = tx(this._lang);
+    const o = this._offset;
+    const [start, end] = this._range();
+    const all = this._entries;
+    const list = all.filter((e) => { const d = new Date(e.timestamp); return d >= start && d < end; });
+    const today = dayKey(Date.now());
+    const byDay = new Map();
+    for (const e of list) { const k = dayKey(e.timestamp); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(e); }
+    const oldest = all.length ? new Date(all[all.length - 1].timestamp) : null;
+    const num = (v, digits = 1) => v.toLocaleString(this._locale, { maximumFractionDigits: digits });
+
+    this._$("seg").innerHTML = ["week", "month", "year"].map((m) => `<button data-mode="${m}" aria-pressed="${m === this._mode}">${esc(L[m])}</button>`).join("");
+    this._$("span").textContent = this._mode === "year" ? start.getFullYear()
+      : this._mode === "month" ? this._fmt(start, { month: "long", year: "numeric" })
+      : o === 0 ? L.thisWeek : o === -1 ? L.lastWeek
+      : `${this._fmt(start, { day: "numeric", month: "short" })} ${L.to} ${this._fmt(addDays(end, -1), { day: "numeric", month: "short", year: "numeric" })}`;
+    this._$("next").disabled = o >= 0;
+    this._$("prev").disabled = !oldest || oldest >= start;
+    this._$("exports").hidden = !all.length;
+
+    const dot = (key) => `<i class="dot" style="--c:${colorOf(key)?.hex || "#8fa39b"}"></i>`;
+    const mini = (e) => miniPile(e.consistency, colorOf(e.color));
+    let chart = "";
+    if (this._mode === "week") {
+      for (let d = start; d < end; d = addDays(d, 1)) {
+        const x = byDay.get(dayNumber(d)) || [];
+        chart += `<div class="${dayNumber(d) === today ? "now" : ""}" role="img" aria-label="${esc(this._fmt(d, { weekday: "long" }))}: ${x.length}">${x.length > 4 ? `<small>+${x.length - 4}</small>` : ""}${x.slice(-4).map(mini).join("") || "<u></u>"}<b>${esc(this._fmt(d, { weekday: "short" }))}</b></div>`;
+      }
+      chart = `<div class="week">${chart}</div>`;
+    } else if (this._mode === "month") {
+      for (let i = 0; i < 7; i++) chart += `<b>${esc(this._fmt(new Date(2024, 0, 1 + i), { weekday: "short" }))}</b>`;
+      chart += '<div class="off"></div>'.repeat((start.getDay() + 6) % 7);
+      for (let d = start; d < end; d = addDays(d, 1)) {
+        const x = byDay.get(dayNumber(d)) || [];
+        chart += `<div class="${dayNumber(d) === today ? "now" : ""}" role="img" aria-label="${esc(this._fmt(d, { day: "numeric", month: "long" }))}: ${x.length}"><b>${d.getDate()}</b><p>${x.length > 4 ? `<small>${x.length}×</small>` : x.slice().reverse().map((e) => dot(e.color)).join("")}</p></div>`;
+      }
+      chart = `<div class="cal">${chart}</div>`;
+    } else {
+      const months = Array(12).fill(0);
+      for (const e of list) months[new Date(e.timestamp).getMonth()]++;
+      const max = Math.max(1, ...months);
+      chart = `<div class="year">${months.map((v, i) => `<div role="img" aria-label="${esc(this._fmt(new Date(2024, i, 1), { month: "long" }))}: ${v}"><small>${v || ""}</small><i class="${v ? "" : "zero"}" style="height:${v ? Math.max(3, (v / max) * 72) : 2}%"></i>${esc(this._fmt(new Date(2024, i, 1), { month: "narrow" }))}</div>`).join("")}</div>`;
+    }
+    this._$("chart").innerHTML = chart;
+
+    this._$("logbook").hidden = !list.length;
+    if (!list.length) {
+      this._$("stats").innerHTML = `<h2>${esc(all.length ? L.quiet : L.nothingYet)}</h2><p class="soft">${esc(all.length ? L.quietSub : L.nothingYetSub)}</p>`;
+      return;
+    }
+
+    // Average over the days that were actually tracked, up to today
+    const first = Math.max(dayNumber(start), dayNumber(oldest));
+    const last = Math.min(dayNumber(addDays(end, -1)), today);
+    const days = Math.max(1, last - first + 1);
+    let pause = 0;
+    for (let i = 1; i < list.length; i++) pause = Math.max(pause, new Date(list[i - 1].timestamp) - new Date(list[i].timestamp));
+    const hours = pause / 36e5;
+    const count = (fn) => list.reduce((m, e) => { const k = fn(e); return m.set(k, (m.get(k) || 0) + 1); }, new Map());
+    const kinds = count((e) => e.consistency ?? 0);
+    const colors = count((e) => e.color || "");
+    const places = [...count((e) => e.location?.label || "–")].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const bar = (name, v, max, cls = "") => `<div class="bar ${cls}"><span>${esc(name)}</span><i style="width:${(v / max) * 100}%"></i><b>${v || ""}</b></div>`;
+    const kindMax = Math.max(...kinds.values());
+    const colorList = [...COLOR_OPTIONS.map((c) => [c.key, c[this._lang], c.hex]), ["", L.notGiven, "#8fa39b"]].filter(([k]) => colors.get(k));
+    this._$("stats").innerHTML = `
+      <div class="figs"><div><b>${list.length}</b><small>${esc(L.piles)}</small></div><div><b>${num(list.length / days)}</b><small>${esc(L.perDay)}</small></div><div><b>${list.length < 2 ? "–" : hours < 48 ? `${num(hours, 0)} ${L.h}` : `${num(hours / 24)} ${L.d}`}</b><small>${esc(L.longestBreak)}</small></div></div>
+      <h2>${esc(L.consistency)}</h2>${L.kinds.map((k, i) => bar(k, kinds.get(i + 1) || 0, kindMax)).join("")}${kinds.get(0) ? bar(L.notGiven, kinds.get(0), kindMax) : ""}
+      <h2>${esc(L.colors)}</h2><div class="mix">${colorList.map(([k, , hex]) => `<i style="--c:${hex};flex:${colors.get(k)}"></i>`).join("")}</div><div class="key">${colorList.map(([k, name]) => `<span>${dot(k)}${esc(name)} ${colors.get(k)}</span>`).join("")}</div>
+      <h2>${esc(L.places)}</h2>${places.map(([p, v]) => bar(p, v, places[0][1], "wide")).join("")}`;
+
+    let heading = "";
+    let rows = "";
+    for (const e of list.slice(0, this._shown)) {
+      const h = formatRelativeDateHeading(e.timestamp, this._lang);
+      if (h !== heading) { heading = h; rows += `<h3>${esc(h)}</h3>`; }
+      const meta = [getColorInfo(e.color, this._lang)?.label, e.location?.label, e.note].filter(Boolean).join(" · ");
+      rows += `<button data-id="${esc(e.id)}">${mini(e)}<span><b>${esc(e.consistency ? L.kinds[e.consistency - 1] : L.quickLogged)}</b><small>${esc(meta)}</small></span><small>${esc(formatTime(e.timestamp, this._lang))}</small></button>`;
+    }
+    this._$("logbook").innerHTML = `<h2>${esc(L.logbook)}</h2><div class="log">${rows}</div>${list.length > this._shown ? `<button class="quiet" id="showmore">${esc(L.showMore)}</button>` : ""}<small>${esc(L.tapHint)}</small>`;
   }
 }
 

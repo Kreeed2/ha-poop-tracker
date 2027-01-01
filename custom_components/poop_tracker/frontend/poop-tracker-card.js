@@ -1,391 +1,191 @@
 import {
   BRISTOL_TYPES,
   COLOR_OPTIONS,
-  escapeHtml,
+  escapeHtml as esc,
   formatRelativeDateHeading,
   formatTime,
+  getBristolInfo,
+  getColorInfo,
   getLang,
   t,
-} from "./poop-tracker-shared.js";
+} from "./poop-tracker-shared.js?v=1.1.0";
+import { SHARED_CSS, bounce, isDark, kindIcon, scenePile, sceneSvg, tx } from "./poop-tracker-ui.js?v=1.1.0";
+
+const REFRESH_MS = 60000;
+
+const CSS = `
+:host { display: block; }
+ha-card { overflow: hidden; background: var(--bg); color: var(--ink); font: 400 15px/1.4 ui-rounded, "SF Pro Rounded", var(--ha-font-family-body, Roboto), system-ui, sans-serif; }
+.scene { height: 150px; }
+.body { padding: 12px 16px 14px; display: grid; gap: 12px; }
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+h3 { font-size: 19px; font-weight: 700; line-height: 1.2; }
+.head span { font-weight: 600; flex: none; max-width: 55%; text-align: right; }
+.row { display: flex; gap: 8px; }
+.row .main { flex: 1; min-height: 48px; font-size: 17px; }
+.row .quiet { min-height: 48px; }
+.chips { gap: 6px; }
+.chips button { min-height: 40px; padding: 0 12px; font-size: 14px; border-width: 2px; }
+.details { display: grid; gap: 14px; }
+legend { font-size: 16px; }
+.kinds { gap: 6px; }
+.kinds button { font-size: 13px; min-height: 58px; border-radius: 14px; }
+.kinds svg { width: 44px; height: 26px; }
+.swatches i { width: 28px; height: 28px; }
+.warn { font-size: 14px; }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#open { min-height: 44px; font-weight: 600; flex: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; }`;
 
 class PoopTrackerCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
     this._hass = null;
-    this._config = {};
+    this._config = PoopTrackerCard.getStubConfig();
     this._context = null;
-    this._selectedRoom = "";
-    this._selectedConsistency = null;
-    this._selectedColor = "";
-    this._showDetails = false;
+    this._form = { type: null, color: "", room: "" };
+    this._details = false;
     this._saving = false;
-    this._statusMsg = "";
+    this._message = "";
+    this._loadedAt = 0;
   }
 
   static getStubConfig() {
-    return {
-      title: "",
-      show_quick_rooms: true,
-    };
+    return { title: "", show_quick_rooms: true };
   }
 
   setConfig(config) {
-    this._config = {
-      title: "",
-      show_quick_rooms: true,
-      ...(config || {}),
-    };
-    this._render();
+    this._config = { ...PoopTrackerCard.getStubConfig(), ...(config || {}) };
+    if (this._hass) this._build();
   }
 
   set hass(hass) {
-    const first = !this._hass && Boolean(hass);
+    const rebuild = !this._hass || getLang(this._hass) !== getLang(hass);
     this._hass = hass;
-    if (first) {
-      this._loadContext();
-    }
+    this.toggleAttribute("dark", isDark(hass));
+    if (rebuild) this._build();
+    // Entries can also come from the panel, a service call or an NFC tag
+    if (Date.now() - this._loadedAt > REFRESH_MS) this._load();
   }
 
-  getCardSize() {
-    return this._showDetails ? 6 : 3;
-  }
+  connectedCallback() { if (this._hass) this._load(); }
 
-  async _loadContext() {
-    if (!this._hass) return;
+  getCardSize() { return this._details ? 9 : 5; }
+
+  get _lang() { return getLang(this._hass); }
+  _$(id) { return this.shadowRoot.getElementById(id); }
+
+  async _load() {
+    this._loadedAt = Date.now();
     try {
-      this._context = await this._hass.callWS({
-        type: "poop_tracker/get_context",
-        language: getLang(this._hass),
-      });
-    } catch {
-      // Ignore transient errors before integration is ready
-    }
-    this._render();
+      this._context = await this._hass.callWS({ type: "poop_tracker/get_context", language: this._lang });
+      this._rooms();
+    } catch { /* integration not ready yet: the next refresh tries again */ }
+    this._draw();
   }
 
-  async _logNow() {
-    if (!this._hass || this._saving) return;
-    const lang = getLang(this._hass);
+  _build() {
+    const L = tx(this._lang);
+    const lang = this._lang;
+    this.shadowRoot.innerHTML = `
+      <style>${SHARED_CSS}${CSS}</style>
+      <ha-card>
+        <div class="scene">${sceneSvg(esc(L.scene), true)}</div>
+        <div class="body" id="body">
+          <div class="head"><h3>${esc(this._config.title || t(lang, "title"))}</h3><span id="status"></span></div>
+          <div class="chips" id="rooms" hidden></div>
+          <div class="details" id="details" hidden>
+            <fieldset><legend>${esc(L.howFirm)}<span id="kindhint"></span></legend><div class="kinds">${BRISTOL_TYPES.map((b) =>
+              `<button type="button" data-type="${b.value}" aria-label="${esc(`${L.kinds[b.value - 1]}, ${b[lang].short}, ${b[lang].desc}`)}">${kindIcon(b.value)}${esc(L.kinds[b.value - 1])}</button>`).join("")}</div></fieldset>
+            <fieldset><legend>${esc(L.whatColor)}<span id="colorhint"></span></legend><div class="swatches">${COLOR_OPTIONS.map((c) =>
+              `<button type="button" data-color="${c.key}" aria-label="${esc(c[lang])}"><i style="--c:${c.hex}"></i></button>`).join("")}</div></fieldset>
+            <p class="warn" id="warn" hidden></p>
+          </div>
+          <div class="row"><button type="button" class="main" id="save"></button><button type="button" class="quiet" id="toggle">${esc(L.details)}</button></div>
+          <div class="foot"><small id="last" role="status"></small><button type="button" id="open">${esc(L.tabReview)}</button></div>
+        </div>
+      </ha-card>`;
+    this._$("body").addEventListener("click", (ev) => {
+      const b = ev.target.closest("button");
+      if (!b) return;
+      const f = this._form;
+      if (b.id === "save") { this._save(); return; }
+      if (b.id === "open") { this._openPanel(); return; }
+      if (b.id === "toggle") this._details = !this._details;
+      else if (b.dataset.room) f.room = f.room === b.dataset.room ? "" : b.dataset.room;
+      else if (b.dataset.type) f.type = f.type === Number(b.dataset.type) ? null : Number(b.dataset.type);
+      else if (b.dataset.color) f.color = f.color === b.dataset.color ? "" : b.dataset.color;
+      this._message = "";
+      this._draw();
+      if (b.dataset.type || b.dataset.color) bounce(this._$("pile"));
+    });
+    this._rooms();
+    this._draw();
+  }
+
+  _rooms() {
+    const presets = this._context?.location_presets || [];
+    const el = this._$("rooms");
+    el.hidden = !this._config.show_quick_rooms || !presets.length;
+    el.innerHTML = presets.map((r) => `<button type="button" data-room="${esc(r)}">${esc(r)}</button>`).join("");
+  }
+
+  _draw() {
+    if (!this._$("body")) return;
+    const L = tx(this._lang);
+    const f = this._form;
+    const stats = this._context?.stats;
+    const last = stats?.last_entry;
+    const kind = getBristolInfo(f.type, this._lang);
+    const color = getColorInfo(f.color, this._lang);
+    const press = (sel, key, value) => this.shadowRoot.querySelectorAll(sel).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[key]) === String(value)));
+    press("[data-type]", "type", f.type);
+    press("[data-color]", "color", f.color);
+    press("[data-room]", "room", f.room);
+    this._$("details").hidden = !this._details;
+    this._$("toggle").setAttribute("aria-expanded", this._details);
+    this._$("kindhint").textContent = kind ? `${kind.short}: ${kind.desc}` : L.optional;
+    this._$("colorhint").textContent = color ? color.label : L.optional;
+    this._$("warn").hidden = !L.alerts[f.color];
+    this._$("warn").textContent = L.alerts[f.color] || "";
+    this._$("pile").innerHTML = scenePile(f.type, color);
+    this._$("save").disabled = this._saving || !this._context;
+    this._$("save").textContent = this._saving ? t(this._lang, "saving") : L.log;
+    this._$("status").textContent = !stats ? "" : stats.today ? L.todayCount(stats.today) : L.throneFree;
+    // Dashboards are often on a wall: show when and where, never consistency or color
+    this._$("last").textContent = this._message || (last
+      ? `${t(this._lang, "lastEntry")}: ${formatRelativeDateHeading(last.timestamp, this._lang)}, ${formatTime(last.timestamp, this._lang)}${last.location?.label ? ` · ${last.location.label}` : ""}`
+      : t(this._lang, "noEntryYet"));
+  }
+
+  async _save() {
+    if (this._saving || !this._context) return;
+    const L = tx(this._lang);
+    const f = this._form;
+    const msg = { type: "poop_tracker/add_entry", language: this._lang };
+    if (f.room) msg.room = f.room;
+    if (f.type) msg.consistency = f.type;
+    if (f.color) msg.color = f.color;
     this._saving = true;
-    this._statusMsg = "";
-    this._render();
-
+    this._message = "";
+    this._draw();
     try {
-      const payload = {
-        type: "poop_tracker/add_entry",
-        language: lang,
-      };
-      if (this._selectedRoom) payload.room = this._selectedRoom;
-      if (this._selectedConsistency) payload.consistency = this._selectedConsistency;
-      if (this._selectedColor) payload.color = this._selectedColor;
-
-      const res = await this._hass.callWS(payload);
-      if (res?.stats && this._context) {
-        this._context.stats = res.stats;
-      }
-      this._selectedConsistency = null;
-      this._selectedColor = "";
-      this._showDetails = false;
-      this._statusMsg = `✓ ${t(lang, "savedToast")}`;
+      const res = await this._hass.callWS(msg);
+      this._context.stats = res.stats;
+      this._message = `${f.type ? L.quips[f.type - 1] : L.quip} ${L.logged}`;
+      this._form = { type: null, color: "", room: f.room };
+      this._details = false;
     } catch (err) {
-      this._statusMsg = `${t(lang, "errorPrefix")}: ${err?.message || err}`;
+      this._message = `${t(this._lang, "errorPrefix")}: ${err?.message || err}`;
     } finally {
       this._saving = false;
-      this._render();
+      this._draw();
     }
   }
 
   _openPanel() {
     window.history.pushState(null, "", "/poop-tracker");
     window.dispatchEvent(new CustomEvent("location-changed"));
-  }
-
-  _render() {
-    const lang = getLang(this._hass);
-    const title = this._config.title || t(lang, "title");
-    const liveZone = this._context?.live_location?.zone || t(lang, "locationUnknown");
-    const presets = this._context?.location_presets || [];
-    const stats = this._context?.stats;
-    const lastEntry = stats?.last_entry;
-
-    const lastSummary = lastEntry
-      ? `${formatRelativeDateHeading(lastEntry.timestamp, lang)}, ${formatTime(
-          lastEntry.timestamp,
-          lang
-        )} · ${lastEntry.location?.label || ""}`
-      : t(lang, "noEntryYet");
-
-    this.shadowRoot.innerHTML = `
-      <style>
-        :host { display: block; }
-        ha-card {
-          padding: 16px;
-          display: grid;
-          gap: 12px;
-        }
-        .header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 8px;
-        }
-        .title {
-          font-size: 1.05rem;
-          font-weight: 600;
-          margin: 0;
-        }
-        .today-pill {
-          font-size: 0.78rem;
-          font-weight: 600;
-          padding: 4px 10px;
-          border-radius: 999px;
-          background: var(--secondary-background-color, rgba(0,0,0,0.06));
-        }
-        .meta {
-          display: flex;
-          flex-wrap: wrap;
-          justify-content: space-between;
-          gap: 6px;
-          font-size: 0.84rem;
-          color: var(--secondary-text-color);
-        }
-        .chips {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 6px;
-        }
-        .chip {
-          border: 1px solid var(--divider-color, rgba(0,0,0,0.18));
-          background: transparent;
-          color: var(--primary-text-color);
-          border-radius: 999px;
-          padding: 6px 11px;
-          font-size: 0.8rem;
-          cursor: pointer;
-        }
-        .chip.active {
-          background: var(--primary-color, #03a9f4);
-          border-color: var(--primary-color, #03a9f4);
-          color: var(--text-primary-color, #fff);
-          font-weight: 600;
-        }
-        .actions {
-          display: flex;
-          gap: 8px;
-          align-items: center;
-        }
-        .primary-btn {
-          flex: 1;
-          min-height: 44px;
-          border: none;
-          border-radius: 10px;
-          background: var(--primary-color, #03a9f4);
-          color: var(--text-primary-color, #fff);
-          font: inherit;
-          font-weight: 600;
-          cursor: pointer;
-        }
-        .primary-btn:disabled { opacity: 0.6; }
-        .secondary-btn {
-          min-height: 44px;
-          padding: 0 12px;
-          border-radius: 10px;
-          border: 1px solid var(--divider-color, rgba(0,0,0,0.2));
-          background: transparent;
-          color: var(--primary-text-color);
-          font: inherit;
-          font-size: 0.84rem;
-          cursor: pointer;
-        }
-        .details {
-          display: grid;
-          gap: 10px;
-          padding-top: 8px;
-          border-top: 1px solid var(--divider-color, rgba(0,0,0,0.1));
-        }
-        .section-lbl {
-          font-size: 0.78rem;
-          font-weight: 600;
-          color: var(--secondary-text-color);
-          margin-bottom: 4px;
-        }
-        .bristol-row {
-          display: grid;
-          grid-template-columns: repeat(7, minmax(0, 1fr));
-          gap: 4px;
-        }
-        .b-btn {
-          min-height: 36px;
-          border-radius: 8px;
-          border: 1px solid var(--divider-color, rgba(0,0,0,0.18));
-          background: transparent;
-          color: var(--primary-text-color);
-          font-weight: 700;
-          cursor: pointer;
-        }
-        .b-btn.active {
-          background: var(--primary-color, #03a9f4);
-          border-color: var(--primary-color, #03a9f4);
-          color: #fff;
-        }
-        .color-row {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 6px;
-        }
-        .c-btn {
-          width: 28px;
-          height: 28px;
-          border-radius: 50%;
-          border: 2px solid transparent;
-          cursor: pointer;
-          padding: 0;
-        }
-        .c-btn.active {
-          border-color: var(--primary-color, #03a9f4);
-          transform: scale(1.12);
-        }
-        .footer {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          font-size: 0.8rem;
-          color: var(--secondary-text-color);
-        }
-        .link-btn {
-          background: none;
-          border: none;
-          color: var(--primary-color, #03a9f4);
-          cursor: pointer;
-          font: inherit;
-          font-weight: 600;
-          padding: 0;
-        }
-      </style>
-
-      <ha-card>
-        <div class="header">
-          <h3 class="title">${escapeHtml(title)}</h3>
-          <span class="today-pill">${escapeHtml(t(lang, "statsToday"))}: ${
-      stats?.today ?? 0
-    }</span>
-        </div>
-
-        <div class="meta">
-          <span>📍 ${escapeHtml(liveZone)}</span>
-          <span>${escapeHtml(t(lang, "lastEntry"))}: ${escapeHtml(lastSummary)}</span>
-        </div>
-
-        ${
-          this._config.show_quick_rooms && presets.length > 0
-            ? `
-              <div class="chips">
-                ${presets
-                  .map(
-                    (room) => `
-                      <button
-                        type="button"
-                        class="chip ${this._selectedRoom === room ? "active" : ""}"
-                        data-room="${escapeHtml(room)}"
-                      >${escapeHtml(room)}</button>
-                    `
-                  )
-                  .join("")}
-              </div>
-            `
-            : ""
-        }
-
-        <div class="actions">
-          <button type="button" class="primary-btn" id="card-log-btn" ${
-            this._saving ? "disabled" : ""
-          }>
-            ${escapeHtml(this._saving ? t(lang, "saving") : t(lang, "quickLog"))}
-          </button>
-          <button type="button" class="secondary-btn" id="card-details-btn">
-            ${this._showDetails ? "▲" : "▼"}
-          </button>
-        </div>
-
-        ${
-          this._showDetails
-            ? `
-              <div class="details">
-                <div>
-                  <div class="section-lbl">${escapeHtml(t(lang, "consistencyLabel"))}</div>
-                  <div class="bristol-row">
-                    ${BRISTOL_TYPES.map((b) => {
-                      const active = this._selectedConsistency === b.value;
-                      return `<button type="button" class="b-btn ${
-                        active ? "active" : ""
-                      }" data-bristol="${b.value}" title="${escapeHtml(
-                        (b[lang] || b.en).desc
-                      )}">${b.value}</button>`;
-                    }).join("")}
-                  </div>
-                </div>
-                <div>
-                  <div class="section-lbl">${escapeHtml(t(lang, "colorLabel"))}</div>
-                  <div class="color-row">
-                    ${COLOR_OPTIONS.map((c) => {
-                      const active = this._selectedColor === c.key;
-                      const label = c[lang] || c.en;
-                      return `<button type="button" class="c-btn ${
-                        active ? "active" : ""
-                      }" data-color="${c.key}" style="background:${
-                        c.hex
-                      }" title="${escapeHtml(label)}" aria-label="${escapeHtml(
-                        label
-                      )}"></button>`;
-                    }).join("")}
-                  </div>
-                </div>
-              </div>
-            `
-            : ""
-        }
-
-        <div class="footer">
-          <span>${escapeHtml(this._statusMsg)}</span>
-          <button type="button" class="link-btn" id="open-panel-btn">
-            ${escapeHtml(t(lang, "openPanel"))} →
-          </button>
-        </div>
-      </ha-card>
-    `;
-
-    this.shadowRoot.querySelector("#card-log-btn")?.addEventListener("click", () => {
-      this._logNow();
-    });
-    this.shadowRoot.querySelector("#card-details-btn")?.addEventListener("click", () => {
-      this._showDetails = !this._showDetails;
-      this._render();
-    });
-    this.shadowRoot.querySelector("#open-panel-btn")?.addEventListener("click", () => {
-      this._openPanel();
-    });
-    this.shadowRoot.querySelectorAll("[data-room]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const room = btn.getAttribute("data-room");
-        this._selectedRoom = this._selectedRoom === room ? "" : room;
-        this._render();
-      });
-    });
-    this.shadowRoot.querySelectorAll("[data-bristol]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const val = Number(btn.getAttribute("data-bristol"));
-        this._selectedConsistency = this._selectedConsistency === val ? null : val;
-        this._render();
-      });
-    });
-    this.shadowRoot.querySelectorAll("[data-color]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const val = btn.getAttribute("data-color");
-        this._selectedColor = this._selectedColor === val ? "" : val;
-        this._render();
-      });
-    });
   }
 }
 
