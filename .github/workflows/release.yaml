@@ -1,0 +1,203 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump type (auto detects from Conventional Commits)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Run Unit Tests
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (
+        !startsWith(github.event.head_commit.message, 'chore(release):') &&
+        !contains(github.event.head_commit.message, '[skip release]') &&
+        github.actor != 'github-actions[bot]'
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: pip install pytest pytest-asyncio
+      - name: Run unit tests
+        run: pytest tests/ -v
+
+  release:
+    name: Bump Version & Create Release
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Calculate and apply next version
+        id: version
+        env:
+          BUMP_OVERRIDE: ${{ inputs.bump || 'auto' }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
+
+          def run(cmd: list[str]) -> str:
+              return subprocess.check_output(cmd, text=True).strip()
+
+          def parse_semver(value: str) -> tuple[int, int, int] | None:
+              m = SEMVER_RE.match(value.strip())
+              if not m:
+                  return None
+              return int(m.group(1)), int(m.group(2)), int(m.group(3))
+
+          def fmt_semver(ver: tuple[int, int, int]) -> str:
+              return f"{ver[0]}.{ver[1]}.{ver[2]}"
+
+          # Latest semver tag (e.g. v1.0.0)
+          tags_raw = run(["git", "tag", "--list", "v[0-9]*.[0-9]*.[0-9]*", "--sort=-v:refname"])
+          latest_tag = tags_raw.splitlines()[0] if tags_raw else ""
+          latest_tag_ver = parse_semver(latest_tag) if latest_tag else None
+
+          # Current version in manifest.json
+          manifest_path = Path("custom_components/poop_tracker/manifest.json")
+          manifest_data = json.loads(manifest_path.read_text(encoding="utf-8"))
+          manifest_ver = parse_semver(manifest_data.get("version", "")) or (0, 0, 0)
+
+          bump = os.environ.get("BUMP_OVERRIDE", "auto").strip().lower()
+          if bump == "auto":
+              rev_range = f"{latest_tag}..HEAD" if latest_tag else "HEAD"
+              log_output = run(["git", "log", rev_range, "--format=%s%n%b%n---COMMIT---"])
+              commits = [c.strip() for c in log_output.split("---COMMIT---") if c.strip()]
+
+              bump = "patch"
+              for commit in commits:
+                  first_line = commit.splitlines()[0] if commit else ""
+                  if re.match(r"^[a-z]+(\([^)]+\))?!:", first_line) or "BREAKING CHANGE:" in commit or "BREAKING-CHANGE:" in commit:
+                      bump = "major"
+                      break
+                  if re.match(r"^feat(\([^)]+\))?:", first_line):
+                      bump = "minor"
+
+          base_ver = latest_tag_ver if latest_tag_ver is not None else manifest_ver
+          if latest_tag_ver is None:
+              next_ver = manifest_ver if manifest_ver != (0, 0, 0) else (1, 0, 0)
+          else:
+              major, minor, patch = base_ver
+              if bump == "major":
+                  next_ver = (major + 1, 0, 0)
+              elif bump == "minor":
+                  next_ver = (major, minor + 1, 0)
+              else:
+                  next_ver = (major, minor, patch + 1)
+
+              # Respect a manually bumped manifest.json version if it is ahead of latest tag
+              if os.environ.get("BUMP_OVERRIDE", "auto") == "auto" and manifest_ver > latest_tag_ver and manifest_ver >= next_ver:
+                  next_ver = manifest_ver
+
+          new_version = fmt_semver(next_ver)
+          new_tag = f"v{new_version}"
+
+          existing_tags = set(run(["git", "tag", "--list"]).splitlines())
+          if new_tag in existing_tags:
+              raise SystemExit(f"Tag {new_tag} already exists.")
+
+          # Update version in all tracked files
+          updates = [
+              (
+                  Path("custom_components/poop_tracker/manifest.json"),
+                  re.compile(r'("version"\s*:\s*")[^"]+(")'),
+                  rf'\g<1>{new_version}\g<2>',
+              ),
+              (
+                  Path("custom_components/poop_tracker/const.py"),
+                  re.compile(r'^(VERSION\s*=\s*")[^"]+(")', re.MULTILINE),
+                  rf'\g<1>{new_version}\g<2>',
+              ),
+              (
+                  Path("custom_components/poop_tracker/frontend/poop-tracker-card.js"),
+                  re.compile(r'(\.js\?v=)[^"\']+'),
+                  rf'\g<1>{new_version}',
+              ),
+              (
+                  Path("custom_components/poop_tracker/frontend/poop-tracker-panel.js"),
+                  re.compile(r'(\.js\?v=)[^"\']+'),
+                  rf'\g<1>{new_version}',
+              ),
+          ]
+
+          for path, pattern, replacement in updates:
+              content = path.read_text(encoding="utf-8")
+              updated, count = pattern.subn(replacement, content)
+              if count == 0:
+                  raise SystemExit(f"Failed to update version in {path}")
+              path.write_text(updated, encoding="utf-8")
+
+          print(f"Previous tag: {latest_tag or 'none'}")
+          print(f"Bump type: {bump}")
+          print(f"New version: {new_version} ({new_tag})")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"version={new_version}\n")
+              fh.write(f"tag={new_tag}\n")
+          PY
+
+      - name: Commit version bump and push tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if [ -n "$(git status --porcelain)" ]; then
+            git add \
+              custom_components/poop_tracker/manifest.json \
+              custom_components/poop_tracker/const.py \
+              custom_components/poop_tracker/frontend/poop-tracker-card.js \
+              custom_components/poop_tracker/frontend/poop-tracker-panel.js
+            git commit -m "chore(release): ${{ steps.version.outputs.tag }} [skip ci]"
+            git push origin "HEAD:${{ github.ref_name }}"
+          fi
+
+          git tag -a "${{ steps.version.outputs.tag }}" -m "Release ${{ steps.version.outputs.tag }}"
+          git push origin "${{ steps.version.outputs.tag }}"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" \
+            --title "${{ steps.version.outputs.tag }}" \
+            --generate-notes
