@@ -8,8 +8,8 @@ import {
   getColorInfo,
   getLang,
   t,
-} from "./poop-tracker-shared.js?v=1.2.0";
-import { SHARED_CSS, bounce, isDark, kindIcon, scenePile, sceneSvg, tx } from "./poop-tracker-ui.js?v=1.2.0";
+} from "./poop-tracker-shared.js?v=1.2.1";
+import { SHARED_CSS, bounce, isDark, kindIcon, scenePile, sceneSvg, tx } from "./poop-tracker-ui.js?v=1.2.1";
 
 const REFRESH_MS = 60000;
 

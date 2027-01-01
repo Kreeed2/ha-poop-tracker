@@ -11,8 +11,8 @@ import {
   t,
   toLocalDatetimeInputValue,
   triggerDownload,
-} from "./poop-tracker-shared.js?v=1.2.0";
-import { SHARED_CSS, bounce, isDark, kindIcon, miniPile, scenePile, sceneSvg, tx } from "./poop-tracker-ui.js?v=1.2.0";
+} from "./poop-tracker-shared.js?v=1.2.1";
+import { SHARED_CSS, bounce, isDark, kindIcon, miniPile, scenePile, sceneSvg, tx } from "./poop-tracker-ui.js?v=1.2.1";
 
 const PAGE = 500;
 const MODE_KEY = "poop-tracker-range";

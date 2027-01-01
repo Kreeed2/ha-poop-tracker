@@ -4,7 +4,7 @@ from __future__ import annotations
 
 DOMAIN = "poop_tracker"
 NAME = "Poop Tracker"
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 
 STORAGE_KEY = f"{DOMAIN}.entries"
 STORAGE_VERSION = 1
