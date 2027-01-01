@@ -218,8 +218,8 @@ export const kindIcon = (type) =>
 
 /** `close` shows only the pile and the rim, for the low strip on the card. */
 export const sceneSvg = (label, close = false) => `
-<svg viewBox="${close ? "0 0 360 156" : "0 0 360 250"}" preserveAspectRatio="${close ? "xMidYMax meet" : "xMidYMax slice"}" role="img" aria-label="${label}">
-  <rect x="-600" y="214" width="1560" height="60" fill="var(--scene-floor)"/><rect x="-600" y="214" width="1560" height="4" fill="var(--scene-floor-line)"/>
+<svg viewBox="${close ? "0 0 360 156" : "0 0 360 250"}" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${label}">
+  <rect x="-1200" y="214" width="2760" height="60" fill="var(--scene-floor)"/><rect x="-1200" y="214" width="2760" height="4" fill="var(--scene-floor-line)"/>
   <ellipse cx="186" cy="236" rx="92" ry="9" fill="#000" opacity=".14"/>
   <path d="M132 150h96l-14 50q4 20 14 34h-96q12 -14 14 -34Z" fill="var(--toilet-body)"/><path d="M196 150h32l-14 50q4 20 14 34h-26q-10 -40 -6 -84Z" fill="var(--toilet-shade)"/>
   <path d="M92 134h176q0 44 -52 50h-72q-52 -6 -52 -50Z" fill="var(--toilet-body)"/><path d="M216 134h52q0 44 -52 50h-28q24 -14 28 -50Z" fill="var(--toilet-shade)"/>
