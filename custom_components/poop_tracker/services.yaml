@@ -1,0 +1,64 @@
+log:
+  name: Stuhlgang eintragen
+  description: Speichert einen neuen Stuhlgang-Eintrag für den aktuellen Benutzer (oder die angegebene Person) mit Uhrzeit, Standort sowie optionaler Konsistenz und Farbe.
+  fields:
+    person_entity_id:
+      name: Person (optional)
+      description: Optionale person.*-Entität, falls der Service über eine Automation (z. B. NFC-Tag oder Taster) ohne angemeldeten Benutzer ausgelöst wird.
+      selector:
+        entity:
+          domain: person
+    room:
+      name: Raum / Ort (optional)
+      description: Optionaler Raum oder Ort (z. B. Hauptbad, Gäste-WC), der mit der erkannten HA-Zone kombiniert wird.
+      example: Gäste-WC
+      selector:
+        text:
+    custom_location:
+      name: Freier Ort (optional)
+      description: Überschreibt den angezeigten Ortsnamen vollständig.
+      example: Büro 2. OG
+      selector:
+        text:
+    consistency:
+      name: Konsistenz (Bristol-Skala 1–7)
+      description: Optionale Konsistenz nach der Bristol-Stuhlformen-Skala (1 = sehr fest, 4 = optimal, 7 = flüssig).
+      selector:
+        number:
+          min: 1
+          max: 7
+          step: 1
+          mode: slider
+    color:
+      name: Farbe (optional)
+      description: Optionale Farbauswahl.
+      selector:
+        select:
+          options:
+            - label: Braun (Normal)
+              value: brown
+            - label: Dunkelbraun
+              value: dark_brown
+            - label: Hellbraun
+              value: light_brown
+            - label: Gelblich
+              value: yellow
+            - label: Grünlich
+              value: green
+            - label: Rötlich
+              value: red
+            - label: Sehr dunkel / Schwarz
+              value: black
+            - label: Hell / Lehmfarben
+              value: pale
+    note:
+      name: Notiz (optional)
+      description: Optionale kurze Notiz zum Eintrag.
+      selector:
+        text:
+          multiline: false
+    timestamp:
+      name: Zeitpunkt (optional, ISO-8601)
+      description: Optionaler Zeitpunkt für rückwirkende Einträge. Standardmäßig wird die aktuelle Uhrzeit verwendet.
+      selector:
+        text:

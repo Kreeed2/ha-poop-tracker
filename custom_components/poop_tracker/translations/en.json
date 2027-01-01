@@ -1,0 +1,35 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Poop Tracker",
+        "description": "Configure the private multi-user bowel movement tracker for your Home Assistant instance.",
+        "data": {
+          "panel_title": "Sidebar title",
+          "panel_icon": "Sidebar icon (e.g. mdi:toilet)",
+          "show_sidebar": "Show in sidebar",
+          "location_presets": "Quick location presets (comma-separated)",
+          "enable_sensors": "Enable optional daily count sensors (visible to all HA users)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Poop Tracker is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Poop Tracker Options",
+        "description": "Customize sidebar appearance, location presets, and optional count sensors.",
+        "data": {
+          "panel_title": "Sidebar title",
+          "panel_icon": "Sidebar icon (e.g. mdi:toilet)",
+          "show_sidebar": "Show in sidebar",
+          "location_presets": "Quick location presets (comma-separated)",
+          "enable_sensors": "Enable optional daily count sensors (visible to all HA users)"
+        }
+      }
+    }
+  }
+}

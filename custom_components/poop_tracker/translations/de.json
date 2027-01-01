@@ -1,0 +1,35 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Poop Tracker einrichten",
+        "description": "Richte den privaten Multi-User-Stuhlgang-Tracker für deine Home-Assistant-Instanz ein.",
+        "data": {
+          "panel_title": "Sidebar-Titel",
+          "panel_icon": "Sidebar-Icon (z. B. mdi:toilet)",
+          "show_sidebar": "In der Seitenleiste anzeigen",
+          "location_presets": "Schnellwahl-Orte (kommagetrennt)",
+          "enable_sensors": "Optionale Tageszähler-Sensoren aktivieren (für alle HA-Nutzer sichtbar)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Poop Tracker ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Poop Tracker Optionen",
+        "description": "Passe Seitenleiste, Orts-Presets und optionale Zähl-Sensoren an.",
+        "data": {
+          "panel_title": "Sidebar-Titel",
+          "panel_icon": "Sidebar-Icon (z. B. mdi:toilet)",
+          "show_sidebar": "In der Seitenleiste anzeigen",
+          "location_presets": "Schnellwahl-Orte (kommagetrennt)",
+          "enable_sensors": "Optionale Tageszähler-Sensoren aktivieren (für alle HA-Nutzer sichtbar)"
+        }
+      }
+    }
+  }
+}
