@@ -1,6 +1,7 @@
 {
   "domain": "poop_tracker",
   "name": "Poop Tracker",
+  "categories": ["health_wellbeing"],
   "codeowners": ["@Kreeed2"],
   "config_flow": true,
   "dependencies": [

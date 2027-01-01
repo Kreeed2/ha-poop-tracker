@@ -23,11 +23,11 @@
         "title": "Poop Tracker Optionen",
         "description": "Passe Seitenleiste, Orts-Presets und optionale Zähl-Sensoren an.",
         "data": {
-          "panel_title": "Sidebar-Titel",
-          "panel_icon": "Sidebar-Icon (z. B. mdi:toilet)",
-          "show_sidebar": "In der Seitenleiste anzeigen",
-          "location_presets": "Schnellwahl-Orte (kommagetrennt)",
-          "enable_sensors": "Optionale Tageszähler-Sensoren aktivieren (für alle HA-Nutzer sichtbar)"
+          "panel_title": "[%key:component::poop_tracker::config::step::user::data::panel_title%]",
+          "panel_icon": "[%key:component::poop_tracker::config::step::user::data::panel_icon%]",
+          "show_sidebar": "[%key:component::poop_tracker::config::step::user::data::show_sidebar%]",
+          "location_presets": "[%key:component::poop_tracker::config::step::user::data::location_presets%]",
+          "enable_sensors": "[%key:component::poop_tracker::config::step::user::data::enable_sensors%]"
         }
       }
     }
