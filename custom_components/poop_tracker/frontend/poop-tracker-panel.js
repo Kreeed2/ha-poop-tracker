@@ -25,80 +25,348 @@ const dayNumber = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 
 const dayKey = (v) => dayNumber(new Date(v));
 
 const CSS = `
-:host { display: flex; flex-direction: column; height: 100vh; height: 100dvh; position: relative; background: var(--bg); color: var(--ink); font: 400 16px/1.45 ui-rounded, "SF Pro Rounded", var(--ha-font-family-body, Roboto), system-ui, sans-serif; }
-header { display: flex; align-items: center; gap: 4px; padding: calc(8px + var(--safe-area-inset-top, 0px)) 16px 8px; }
-#menu { width: 44px; height: 44px; margin-left: -10px; border-radius: 50%; display: grid; place-items: center; }
-#menu svg, nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-h1 { flex: 1; font-size: clamp(21px, 5.6vw, 28px); line-height: 1.1; font-weight: 700; }
-h2 { font-size: 18px; font-weight: 600; line-height: 1.2; }
-main { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 16px 0; }
-#review { padding-bottom: 24px; }
-main > section { max-width: 1040px; margin: auto; display: grid; gap: 18px; }
-.scene { border-radius: 28px; height: clamp(190px, 28vh, 290px); }
-.form { display: grid; gap: 18px; }
-.extra { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); padding-top: 12px; }
-summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; font-size: 18px; cursor: pointer; list-style: none; gap: 8px; }
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  position: relative;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 14px/1.45 var(--ha-font-family-body, var(--paper-font-body1_-_font-family, Roboto, system-ui, -apple-system, sans-serif));
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(12px + var(--safe-area-inset-top, 0px)) 20px 12px;
+}
+.title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#menu {
+  width: 38px;
+  height: 38px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+#menu svg, nav svg, .card-head svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+h1 { font-size: clamp(20px, 3vw, 24px); line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+h2 { font-size: 16px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+nav {
+  display: flex;
+  justify-content: center;
+  padding: 0 20px 16px;
+}
+nav div {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+nav button {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+  border: 1px solid transparent;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+nav button:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--ink); }
+nav button[aria-selected=true] {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+  box-shadow: var(--card-shadow);
+}
+nav button[aria-selected=true] svg { color: var(--accent); }
+main {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 20px calc(32px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+}
+main > section {
+  max-width: 980px;
+  margin: 0 auto;
+  display: grid;
+  gap: 20px;
+}
+#logview {
+  max-width: 680px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  padding: 20px;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.hero-card {
+  padding: 8px;
+  gap: 8px;
+}
+.hero-card .scene {
+  border-radius: calc(var(--card-radius) - 4px);
+  height: clamp(190px, 28vh, 256px);
+}
+.hero-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 10px 6px;
+}
+.hero-foot span:first-child { font-size: 12px; color: var(--soft); }
+#preview-summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.form { display: grid; gap: 20px; }
+details {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+summary {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+  gap: 8px;
+}
 summary::-webkit-details-marker { display: none; }
-summary::after { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-2px, -2px); }
-details[open] summary::after { transform: rotate(225deg) translate(-2px, -2px); }
-label { display: grid; gap: 4px; font-size: 15px; font-weight: 500; align-content: start; }
-input { background: var(--surface); border: 2px solid var(--line); border-radius: 14px; min-height: 46px; padding: 0 12px; width: 100%; font-size: 16px; }
-.actions { display: flex; gap: 8px; align-items: center; position: sticky; bottom: 0; background: var(--bg); padding: 8px 6px 10px; margin-inline: -6px; z-index: 1; }
-.actions .main { flex: 1; padding: 0 10px; }
-nav { background: var(--surface); border-top: 2px solid var(--line); padding: 6px 16px calc(6px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); }
-nav div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 520px; margin: auto; }
-nav button { min-height: 50px; border-radius: 18px; font-weight: 600; color: var(--soft); display: flex; gap: 8px; align-items: center; justify-content: center; }
-nav button[aria-selected=true] { background: var(--well); color: var(--ink); }
-.toast { position: absolute; left: 16px; right: 16px; top: calc(10px + var(--safe-area-inset-top, 0px)); max-width: 520px; margin: auto; background: var(--ink); color: var(--bg); border-radius: 18px; padding: 10px 10px 10px 18px; min-height: 64px; display: flex; gap: 12px; align-items: center; justify-content: space-between; z-index: 6; }
-.toast button { background: var(--bg); color: var(--ink); border-radius: 99px; min-height: 44px; padding: 0 16px; font-weight: 600; flex: none; }
-.seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--tile); border-radius: 99px; padding: 4px; }
-.seg button { min-height: 44px; border-radius: 99px; font-weight: 500; }
-.seg [aria-pressed=true] { background: var(--surface); font-weight: 600; }
-.step { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; text-align: center; }
-.step button { width: 48px; height: 48px; border-radius: 50%; background: var(--surface); font-size: 24px; line-height: 1; }
+summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: solid var(--soft);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin-right: 4px;
+  transition: transform 120ms ease-out;
+}
+details[open] summary::after { transform: rotate(225deg); }
+.extra {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  padding-top: 14px;
+}
+label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: var(--soft); align-content: start; }
+input {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 42px;
+  padding: 0 12px;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 400;
+  transition: border-color 120ms ease-out;
+}
+input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-tint); }
+.actions { display: flex; gap: 8px; align-items: center; }
+.actions .main { flex: 1; }
+.toast {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: calc(12px + var(--safe-area-inset-top, 0px));
+  max-width: 480px;
+  margin: auto;
+  background: var(--ink);
+  color: var(--surface);
+  border-radius: 14px;
+  padding: 10px 12px 10px 16px;
+  min-height: 52px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .2);
+  z-index: 6;
+}
+.toast button {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-radius: 9999px;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  flex: none;
+}
+.review-controls {
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+  display: grid;
+  gap: 16px;
+}
+.seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--well);
+  border-radius: 9999px;
+  padding: 4px;
+}
+.seg button {
+  min-height: 38px;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.seg button:hover { color: var(--ink); }
+.seg [aria-pressed=true] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+}
+.step {
+  display: grid;
+  grid-template-columns: 38px 1fr 38px;
+  align-items: center;
+  text-align: center;
+}
+.step button {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--well);
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  transition: background-color 120ms ease-out;
+}
+.step button:hover:not(:disabled) { background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
 .step button:disabled { opacity: .35; cursor: default; }
-.cols, .stack { display: grid; gap: 14px; align-items: start; }
-.card { background: var(--surface); border-radius: 24px; padding: 16px; display: grid; gap: 12px; align-content: start; }
-.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-size: 14px; }
-.week div { display: flex; flex-direction: column; justify-content: end; align-items: center; min-height: 150px; gap: 2px; }
-.week svg { width: 100%; max-width: 62px; height: 31px; }
-.week b, .cal b { font-weight: 500; color: var(--soft); }
-.now b { color: var(--hot); font-weight: 700; }
-.week u { width: 6px; height: 6px; border-radius: 50%; background: var(--line); margin-bottom: 8px; }
-.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; font-size: 13px; text-align: center; }
-.cal div { background: var(--well); border-radius: 10px; min-height: 46px; padding: 3px 3px 5px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+.cols { display: grid; gap: 20px; align-items: start; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-size: 12px; }
+.week div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 112px; gap: 4px; }
+.week svg { width: 100%; max-width: 44px; height: 22px; }
+.week b, .cal b { font-weight: 600; color: var(--soft); }
+.week .now b {
+  background: var(--accent-tint);
+  color: var(--accent);
+  padding: 2px 10px;
+  border-radius: 9999px;
+}
+.cal .now b { color: var(--accent); font-weight: 700; }
+.week u { width: 5px; height: 5px; border-radius: 50%; background: var(--line); margin-bottom: 6px; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; font-size: 12px; text-align: center; }
+.cal div { background: var(--well); border-radius: 10px; min-height: 46px; padding: 4px 3px 5px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
 .cal div.off { background: none; }
 .cal p { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
-.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px var(--line); }
-.year { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; height: 190px; font-size: 13px; text-align: center; }
-.year div { display: flex; flex-direction: column; justify-content: end; }
-.year i { background: var(--poop); border-radius: 8px 8px 3px 3px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px var(--line); }
+.year { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 170px; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+.year div { display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; }
+.year i { background: var(--poop); border-radius: 6px 6px 2px 2px; }
 .year i.zero { background: var(--line); }
-.figs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.figs b { display: block; font-size: 30px; line-height: 1.1; font-weight: 700; }
-.bar { display: grid; grid-template-columns: 78px 1fr 30px; gap: 8px; align-items: center; font-size: 15px; }
-.bar.wide { grid-template-columns: minmax(0, 46%) 1fr 30px; }
-.bar span { overflow-wrap: anywhere; line-height: 1.2; }
-.bar i { display: block; height: 16px; border-radius: 8px; background: var(--poop); }
-.bar b { text-align: right; }
-.mix { display: flex; gap: 3px; height: 28px; }
-.mix i { background: var(--c); border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line); }
-.key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
-.key .dot { margin-right: 5px; }
+.figs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.figs b { display: block; font-size: 22px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.stat-group { display: grid; gap: 8px; }
+.bar {
+  display: grid;
+  grid-template-columns: 82px 1fr 28px;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+.bar.wide { grid-template-columns: minmax(0, 44%) 1fr 28px; }
+.bar span { overflow-wrap: anywhere; line-height: 1.25; color: var(--ink); }
+.bar.empty span { color: var(--soft); }
+.bar i { display: block; height: 10px; border-radius: 9999px; background: var(--poop); }
+.bar.empty i { background: transparent; }
+.bar b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.mix { display: flex; gap: 3px; height: 16px; border-radius: 6px; overflow: hidden; }
+.mix i { background: var(--c); border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line); }
+.key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.key span { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.card-head svg { color: var(--accent); flex: none; margin-top: 2px; }
 .log { display: grid; }
-.log h3 { margin: 10px 0 2px; font-size: 14px; font-weight: 600; color: var(--soft); }
-.log button { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; text-align: left; min-height: 56px; padding: 6px 0; border-top: 1px solid var(--line); width: 100%; }
-.log svg { width: 56px; height: 30px; }
-.log b { font-weight: 600; display: block; }
-.log small { display: block; overflow-wrap: anywhere; line-height: 1.35; }
+.log h3 { margin: 10px 0 4px; font-size: 12px; font-weight: 600; color: var(--soft); }
+.log h3:first-child { margin-top: 0; }
+.log button {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  min-height: 54px;
+  padding: 8px 4px;
+  border-top: 1px solid var(--line);
+  width: 100%;
+  border-radius: 8px;
+  transition: background-color 120ms ease-out;
+}
+.log button:hover { background: var(--well); }
+.log svg { width: 44px; height: 24px; }
+.log b { font-size: 14px; font-weight: 600; display: block; color: var(--ink); }
+.log small { display: block; overflow-wrap: anywhere; line-height: 1.35; font-size: 12px; }
+.log .time { font-variant-numeric: tabular-nums; font-weight: 500; color: var(--soft); }
+.review-foot {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
 .exports { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+@media (max-width: 380px) {
+  .kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (min-width: 900px) {
-  #review .cols { grid-template-columns: 1fr 1fr; }
-  #logview { grid-template-columns: 1fr 1fr; column-gap: 28px; align-items: start; }
-  #logview .scene { height: 330px; position: sticky; top: 4px; }
-  nav { order: 1; border: 0; background: none; padding-bottom: 8px; }
-  nav button[aria-selected=true] { background: var(--surface); }
-  main { order: 2; }
+  header { padding: 16px 28px 12px; }
+  main { padding: 0 28px 40px; }
+  .cols { grid-template-columns: 1fr 1fr; }
+  .cols:has(#logbook[hidden]) { grid-template-columns: 1fr; }
 }`;
 
 class PoopTrackerPanel extends HTMLElement {
@@ -220,39 +488,58 @@ class PoopTrackerPanel extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>${SHARED_CSS}${CSS}</style>
       <header>
-        <button id="menu" aria-label="Menu" ${this._narrow ? "" : "hidden"}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-        <h1 id="title"></h1><span class="soft" id="status" aria-live="polite"></span>
+        <div class="title-wrap">
+          <button id="menu" aria-label="Menu" ${this._narrow ? "" : "hidden"}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+          <h1 id="title"></h1>
+        </div>
+        <span class="status-pill" id="status" aria-live="polite"></span>
       </header>
-      <main>
-        <section id="logview" role="tabpanel" aria-labelledby="tab0">
-          <div class="scene">${sceneSvg(esc(L.scene))}</div>
-          <form class="form" id="form">
-            <fieldset><legend>${esc(L.howFirm)}<span id="kindhint"></span></legend><div class="kinds">${BRISTOL_TYPES.map((b) =>
-              `<button type="button" data-type="${b.value}" aria-label="${esc(`${L.kinds[b.value - 1]}, ${b[lang].short}, ${b[lang].desc}`)}">${kindIcon(b.value)}${esc(L.kinds[b.value - 1])}</button>`).join("")}</div></fieldset>
-            <fieldset><legend>${esc(L.whatColor)}<span id="colorhint"></span></legend><div class="swatches">${COLOR_OPTIONS.map((c) =>
-              `<button type="button" data-color="${c.key}" aria-label="${esc(c[lang])}"><i style="--c:${c.hex}"></i></button>`).join("")}</div></fieldset>
-            <p class="warn" id="warn" hidden></p>
-            <fieldset id="roomset"><legend>${esc(L.where)}<span id="roomhint"></span></legend><div class="chips" id="rooms"></div></fieldset>
-            <details id="more"><summary>${esc(L.more)}</summary><div class="extra">
-              <label for="time"><span id="timelabel"></span><input type="datetime-local" id="time"></label>
-              <label for="place">${esc(L.customPlace)}<input id="place" maxlength="120" autocomplete="off" placeholder="${esc(t(lang, "customLocationPlaceholder"))}"></label>
-              <label for="note">${esc(t(lang, "noteLabel"))}<input id="note" maxlength="500" autocomplete="off" placeholder="${esc(t(lang, "notePlaceholder"))}"></label>
-            </div></details>
-            <div class="actions"><button type="button" class="quiet" id="cancel" hidden>${esc(t(lang, "cancel"))}</button><button type="button" class="quiet" id="delete" hidden></button><button class="main" id="save"></button></div>
-          </form>
-        </section>
-        <section id="review" role="tabpanel" aria-labelledby="tab1" hidden>
-          <div class="seg" id="seg" role="group"></div>
-          <div class="step"><button id="prev" aria-label="${esc(L.earlier)}">‹</button><h2 id="span"></h2><button id="next" aria-label="${esc(L.later)}">›</button></div>
-          <div class="cols"><div class="stack"><div class="card" id="chart"></div><div class="card" id="stats"></div></div><div class="card" id="logbook"></div></div>
-          <div class="exports" id="exports"><button class="quiet" data-export="csv">${esc(t(lang, "exportCsv"))}</button><button class="quiet" data-export="json">${esc(t(lang, "exportJson"))}</button></div>
-          <small style="text-align:center">${esc(t(lang, "privacyBadge"))}</small>
-        </section>
-      </main>
       <nav><div role="tablist">
         <button role="tab" id="tab0" aria-controls="logview"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>${esc(L.tabLog)}</button>
         <button role="tab" id="tab1" aria-controls="review"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>${esc(L.tabReview)}</button>
       </div></nav>
+      <main>
+        <section id="logview" role="tabpanel" aria-labelledby="tab0">
+          <article class="card hero-card">
+            <div class="scene">${sceneSvg(esc(L.scene))}</div>
+            <div class="hero-foot">
+              <span>${esc(L.selection)}</span>
+              <span id="preview-summary"></span>
+            </div>
+          </article>
+          <article class="card">
+            <form class="form" id="form">
+              <fieldset><legend>${esc(L.howFirm)}<span id="kindhint"></span></legend><div class="kinds">${BRISTOL_TYPES.map((b) =>
+                `<button type="button" data-type="${b.value}" aria-label="${esc(`${L.kinds[b.value - 1]}, ${b[lang].short}, ${b[lang].desc}`)}">${kindIcon(b.value)}${esc(L.kinds[b.value - 1])}</button>`).join("")}</div></fieldset>
+              <fieldset><legend>${esc(L.whatColor)}<span id="colorhint"></span></legend><div class="swatches">${COLOR_OPTIONS.map((c) =>
+                `<button type="button" data-color="${c.key}" aria-label="${esc(c[lang])}"><i style="--c:${c.hex}"></i></button>`).join("")}</div></fieldset>
+              <p class="warn" id="warn" hidden></p>
+              <fieldset id="roomset"><legend>${esc(L.where)}<span id="roomhint"></span></legend><div class="chips" id="rooms"></div></fieldset>
+              <details id="more"><summary>${esc(L.more)}</summary><div class="extra">
+                <label for="time"><span id="timelabel"></span><input type="datetime-local" id="time"></label>
+                <label for="place">${esc(L.customPlace)}<input id="place" maxlength="120" autocomplete="off" placeholder="${esc(t(lang, "customLocationPlaceholder"))}"></label>
+                <label for="note">${esc(t(lang, "noteLabel"))}<input id="note" maxlength="500" autocomplete="off" placeholder="${esc(t(lang, "notePlaceholder"))}"></label>
+              </div></details>
+              <div class="actions"><button type="button" class="quiet" id="cancel" hidden>${esc(t(lang, "cancel"))}</button><button type="button" class="quiet" id="delete" hidden></button><button class="main" id="save"></button></div>
+            </form>
+          </article>
+        </section>
+        <section id="review" role="tabpanel" aria-labelledby="tab1" hidden>
+          <div class="review-controls">
+            <div class="seg" id="seg" role="group"></div>
+            <div class="step"><button id="prev" aria-label="${esc(L.earlier)}">‹</button><h2 id="span"></h2><button id="next" aria-label="${esc(L.later)}">›</button></div>
+          </div>
+          <article class="card" id="chart"></article>
+          <div class="cols">
+            <article class="card" id="stats"></article>
+            <article class="card" id="logbook"></article>
+          </div>
+          <footer class="review-foot">
+            <div class="exports" id="exports"><button class="quiet" data-export="csv">${esc(t(lang, "exportCsv"))}</button><button class="quiet" data-export="json">${esc(t(lang, "exportJson"))}</button></div>
+            <small>${esc(t(lang, "privacyBadge"))}</small>
+          </footer>
+        </section>
+      </main>
       <div class="toast" id="toast" role="status" hidden><span></span><button></button></div>`;
     this._bind();
     this._rooms();
@@ -352,6 +639,12 @@ class PoopTrackerPanel extends HTMLElement {
     this._$("roomhint").textContent = this._context?.live_location?.zone || "";
     this._$("roomset").hidden = Boolean(this._editing) || !this._context?.location_presets?.length;
     this._$("pile").innerHTML = scenePile(f.type, color);
+    const summaryParts = [
+      f.type ? L.kinds[f.type - 1] : null,
+      color?.label || null,
+      !this._editing ? (f.room || this._context?.live_location?.zone || null) : null,
+    ].filter(Boolean);
+    this._$("preview-summary").textContent = summaryParts.length ? summaryParts.join(" · ") : L.quickLogShort;
     this._$("timelabel").textContent = this._editing ? L.when : L.timeHint;
     const alert = L.alerts[f.color];
     this._$("warn").hidden = !alert;
@@ -458,7 +751,7 @@ class PoopTrackerPanel extends HTMLElement {
     this._$("prev").disabled = !oldest || oldest >= start;
     this._$("exports").hidden = !all.length;
 
-    const dot = (key) => `<i class="dot" style="--c:${colorOf(key)?.hex || "#8fa39b"}"></i>`;
+    const dot = (key) => `<i class="dot" style="--c:${colorOf(key)?.hex || "#8e9ba3"}"></i>`;
     const mini = (e) => miniPile(e.consistency, colorOf(e.color));
     let chart = "";
     if (this._mode === "week") {
@@ -500,14 +793,14 @@ class PoopTrackerPanel extends HTMLElement {
     const kinds = count((e) => e.consistency ?? 0);
     const colors = count((e) => e.color || "");
     const places = [...count((e) => e.location?.label || "–")].sort((a, b) => b[1] - a[1]).slice(0, 5);
-    const bar = (name, v, max, cls = "") => `<div class="bar ${cls}"><span>${esc(name)}</span><i style="width:${(v / max) * 100}%"></i><b>${v || ""}</b></div>`;
+    const bar = (name, v, max, cls = "") => `<div class="bar ${cls}${v ? "" : " empty"}"><span>${esc(name)}</span><i style="width:${v ? (v / max) * 100 : 0}%"></i><b>${v || ""}</b></div>`;
     const kindMax = Math.max(...kinds.values());
-    const colorList = [...COLOR_OPTIONS.map((c) => [c.key, c[this._lang], c.hex]), ["", L.notGiven, "#8fa39b"]].filter(([k]) => colors.get(k));
+    const colorList = [...COLOR_OPTIONS.map((c) => [c.key, c[this._lang], c.hex]), ["", L.notGiven, "#8e9ba3"]].filter(([k]) => colors.get(k));
     this._$("stats").innerHTML = `
       <div class="figs"><div><b>${list.length}</b><small>${esc(L.piles)}</small></div><div><b>${num(list.length / days)}</b><small>${esc(L.perDay)}</small></div><div><b>${list.length < 2 ? "–" : hours < 48 ? `${num(hours, 0)} ${L.h}` : `${num(hours / 24)} ${L.d}`}</b><small>${esc(L.longestBreak)}</small></div></div>
-      <h2>${esc(L.consistency)}</h2>${L.kinds.map((k, i) => bar(k, kinds.get(i + 1) || 0, kindMax)).join("")}${kinds.get(0) ? bar(L.notGiven, kinds.get(0), kindMax) : ""}
-      <h2>${esc(L.colors)}</h2><div class="mix">${colorList.map(([k, , hex]) => `<i style="--c:${hex};flex:${colors.get(k)}"></i>`).join("")}</div><div class="key">${colorList.map(([k, name]) => `<span>${dot(k)}${esc(name)} ${colors.get(k)}</span>`).join("")}</div>
-      <h2>${esc(L.places)}</h2>${places.map(([p, v]) => bar(p, v, places[0][1], "wide")).join("")}`;
+      <div class="stat-group"><h2>${esc(L.consistency)}</h2>${L.kinds.map((k, i) => bar(k, kinds.get(i + 1) || 0, kindMax)).join("")}${kinds.get(0) ? bar(L.notGiven, kinds.get(0), kindMax) : ""}</div>
+      <div class="stat-group"><h2>${esc(L.colors)}</h2><div class="mix">${colorList.map(([k, , hex]) => `<i style="--c:${hex};flex:${colors.get(k)}"></i>`).join("")}</div><div class="key">${colorList.map(([k, name]) => `<span>${dot(k)}${esc(name)} ${colors.get(k)}</span>`).join("")}</div></div>
+      <div class="stat-group"><h2>${esc(L.places)}</h2>${places.map(([p, v]) => bar(p, v, places[0][1], "wide")).join("")}</div>`;
 
     let heading = "";
     let rows = "";
@@ -515,9 +808,16 @@ class PoopTrackerPanel extends HTMLElement {
       const h = formatRelativeDateHeading(e.timestamp, this._lang);
       if (h !== heading) { heading = h; rows += `<h3>${esc(h)}</h3>`; }
       const meta = [getColorInfo(e.color, this._lang)?.label, e.location?.label, e.note].filter(Boolean).join(" · ");
-      rows += `<button data-id="${esc(e.id)}">${mini(e)}<span><b>${esc(e.consistency ? L.kinds[e.consistency - 1] : L.quickLogged)}</b><small>${esc(meta)}</small></span><small>${esc(formatTime(e.timestamp, this._lang))}</small></button>`;
+      rows += `<button data-id="${esc(e.id)}">${mini(e)}<span><b>${esc(e.consistency ? L.kinds[e.consistency - 1] : L.quickLogged)}</b><small>${esc(meta)}</small></span><small class="time">${esc(formatTime(e.timestamp, this._lang))}</small></button>`;
     }
-    this._$("logbook").innerHTML = `<h2>${esc(L.logbook)}</h2><div class="log">${rows}</div>${list.length > this._shown ? `<button class="quiet" id="showmore">${esc(L.showMore)}</button>` : ""}<small>${esc(L.tapHint)}</small>`;
+    this._$("logbook").innerHTML = `
+      <div class="card-head">
+        <h2>${esc(L.logbook)}</h2>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+      </div>
+      <div class="log">${rows}</div>
+      ${list.length > this._shown ? `<button class="quiet" id="showmore">${esc(L.showMore)}</button>` : ""}
+      <small>${esc(L.tapHint)}</small>`;
   }
 }
 
