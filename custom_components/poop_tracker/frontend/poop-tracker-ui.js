@@ -13,6 +13,8 @@ export const TEXT = {
     whatColor: "Welche Farbe?",
     where: "Wo?",
     optional: "freiwillig",
+    selection: "Auswahl",
+    quickLogShort: "Schnelleintrag",
     more: "Zeit, Ort und Notiz",
     when: "Zeitpunkt",
     timeHint: "Zeitpunkt (leer = jetzt)",
@@ -62,6 +64,8 @@ export const TEXT = {
     whatColor: "What color?",
     where: "Where?",
     optional: "optional",
+    selection: "Selection",
+    quickLogShort: "Quick log",
     more: "Time, place and note",
     when: "Time",
     timeHint: "Time (empty = now)",
@@ -106,7 +110,7 @@ export const TEXT = {
 
 export const tx = (lang) => TEXT[lang] || TEXT.en;
 
-const NEUTRAL = "#8fa39b";
+const NEUTRAL = "#8e9ba3";
 const LIGHT_COLORS = new Set(["yellow", "pale"]);
 
 /**
@@ -210,17 +214,17 @@ export const miniPile = (type, color) =>
   `<svg viewBox="-92 -90 184 92" aria-hidden="true">${pile(type, color)}</svg>`;
 
 export const kindIcon = (type) =>
-  `<svg viewBox="-72 -74 144 78" aria-hidden="true">${pile(type, { hex: "#7B4B2A" }, { size: 0 })}</svg>`;
+  `<svg viewBox="-72 -74 144 78" aria-hidden="true">${pile(type, { hex: "#7D5236" }, { size: 0 })}</svg>`;
 
 /** `close` shows only the pile and the rim, for the low strip on the card. */
 export const sceneSvg = (label, close = false) => `
 <svg viewBox="${close ? "0 0 360 156" : "0 0 360 250"}" preserveAspectRatio="${close ? "xMidYMax meet" : "xMidYMax slice"}" role="img" aria-label="${label}">
-  <rect x="-600" y="214" width="1560" height="60" fill="#5fae98"/><rect x="-600" y="214" width="1560" height="5" fill="#4b9883"/>
-  <ellipse cx="186" cy="236" rx="92" ry="9" fill="#000" opacity=".16"/>
-  <path d="M132 150h96l-14 50q4 20 14 34h-96q12 -14 14 -34Z" fill="#fff"/><path d="M196 150h32l-14 50q4 20 14 34h-26q-10 -40 -6 -84Z" fill="#d5e4ea"/>
-  <path d="M92 134h176q0 44 -52 50h-72q-52 -6 -52 -50Z" fill="#fff"/><path d="M216 134h52q0 44 -52 50h-28q24 -14 28 -50Z" fill="#d5e4ea"/>
-  <rect x="84" y="122" width="192" height="17" rx="8.5" fill="#fff"/><rect x="84" y="132" width="192" height="7" rx="3.5" fill="#bcd0d8"/>
-  <g transform="translate(300 78)"><rect x="-4" y="-22" width="44" height="6" rx="3" fill="#8aa3ab"/><path d="M1 -2h34v46l-6 -4l-6 4l-5 -4l-6 4l-5 -4l-6 4Z" fill="#fff"/><path d="M26 -2h9v46l-6 -4l-3 2Z" fill="#dfeaee"/><circle cx="18" cy="-3" r="17" fill="#fff"/><circle cx="18" cy="-3" r="6" fill="#c9b79c"/></g>
+  <rect x="-600" y="214" width="1560" height="60" fill="var(--scene-floor)"/><rect x="-600" y="214" width="1560" height="4" fill="var(--scene-floor-line)"/>
+  <ellipse cx="186" cy="236" rx="92" ry="9" fill="#000" opacity=".14"/>
+  <path d="M132 150h96l-14 50q4 20 14 34h-96q12 -14 14 -34Z" fill="var(--toilet-body)"/><path d="M196 150h32l-14 50q4 20 14 34h-26q-10 -40 -6 -84Z" fill="var(--toilet-shade)"/>
+  <path d="M92 134h176q0 44 -52 50h-72q-52 -6 -52 -50Z" fill="var(--toilet-body)"/><path d="M216 134h52q0 44 -52 50h-28q24 -14 28 -50Z" fill="var(--toilet-shade)"/>
+  <rect x="84" y="122" width="192" height="17" rx="8.5" fill="var(--toilet-body)"/><rect x="84" y="132" width="192" height="7" rx="3.5" fill="var(--toilet-rim)"/>
+  <g transform="translate(300 78)"><rect x="-4" y="-22" width="44" height="6" rx="3" fill="var(--tp-bar)"/><path d="M1 -2h34v46l-6 -4l-6 4l-5 -4l-6 4l-5 -4l-6 4Z" fill="var(--toilet-body)"/><path d="M26 -2h9v46l-6 -4l-3 2Z" fill="var(--toilet-shade)"/><circle cx="18" cy="-3" r="17" fill="var(--toilet-body)"/><circle cx="18" cy="-3" r="6" fill="#c9b79c"/></g>
   <g id="pile"></g>
 </svg>`;
 
@@ -237,49 +241,197 @@ export function bounce(el) {
 
 export const isDark = (hass) => Boolean(hass?.themes?.darkMode);
 
-/** Tokens and controls used by both the panel and the card. */
+/** Tokens and controls aligned with Home Assistant's native theme and accent colors. */
 export const SHARED_CSS = `
 :host {
-  --bg: #c4eee0; --tile: #aee2d1; --surface: #f4fffb; --well: #daf3ea;
-  --ink: #12332a; --soft: #3d6358; --line: rgba(18, 51, 42, .15);
-  --hot: #d6336c; --warn: #ffe08a; --poop: #7B4B2A;
+  --bg: var(--primary-background-color, #fafafa);
+  --surface: var(--ha-card-background, var(--card-background-color, #ffffff));
+  --well: var(--secondary-background-color, #f0f2f5);
+  --ink: var(--primary-text-color, #1c1e21);
+  --soft: var(--secondary-text-color, #5f666d);
+  --line: var(--divider-color, rgba(0, 0, 0, .12));
+  --card-border: var(--ha-card-border-color, var(--divider-color, rgba(0, 0, 0, .12)));
+  --card-radius: var(--ha-card-border-radius, 16px);
+  --card-shadow: var(--ha-card-box-shadow, 0 2px 8px rgba(0, 0, 0, .05));
+  --accent: var(--primary-color, #03a9f4);
+  --accent-text: var(--text-primary-color, #ffffff);
+  --accent-tint: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-tint-hover: color-mix(in srgb, var(--accent) 20%, transparent);
+  --warn-bg: color-mix(in srgb, var(--warning-color, #ffa600) 16%, var(--surface));
+  --warn-border: color-mix(in srgb, var(--warning-color, #ffa600) 45%, transparent);
+  --poop: #7d5236;
+  --scene-wall: #eef3f7;
+  --scene-grid: #e3ebf0;
+  --scene-floor: #d9e4ec;
+  --scene-floor-line: #c7d6e1;
+  --toilet-body: #ffffff;
+  --toilet-shade: #dde6ec;
+  --toilet-rim: #c4d3dd;
+  --tp-bar: #94a7b3;
   color-scheme: light;
 }
 :host([dark]) {
-  --bg: #0f2b24; --tile: #163a31; --surface: #1a4238; --well: #235347;
-  --ink: #e9f9f2; --soft: #a9cfc2; --line: rgba(233, 249, 242, .17);
-  --hot: #ff86ae; --warn: #5c4300; --poop: #b0713f;
+  --bg: var(--primary-background-color, #111111);
+  --surface: var(--ha-card-background, var(--card-background-color, #1c1c1c));
+  --well: var(--secondary-background-color, #282828);
+  --ink: var(--primary-text-color, #e1e1e1);
+  --soft: var(--secondary-text-color, #9b9b9b);
+  --line: var(--divider-color, rgba(255, 255, 255, .12));
+  --card-border: var(--ha-card-border-color, var(--divider-color, rgba(255, 255, 255, .12)));
+  --card-shadow: var(--ha-card-box-shadow, 0 2px 10px rgba(0, 0, 0, .28));
+  --accent-tint: color-mix(in srgb, var(--accent) 20%, transparent);
+  --accent-tint-hover: color-mix(in srgb, var(--accent) 28%, transparent);
+  --poop: #b9825c;
+  --scene-wall: #222930;
+  --scene-grid: #2a333c;
+  --scene-floor: #1a2026;
+  --scene-floor-line: #2f3943;
+  --toilet-body: #eef3f7;
+  --toilet-shade: #cbd6de;
+  --toilet-rim: #b2c1cc;
+  --tp-bar: #7c909c;
   color-scheme: dark;
 }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 button, input { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 h1, h2, h3, p { margin: 0; }
-small, .soft { color: var(--soft); font-size: 14px; }
-.scene { overflow: hidden; background-color: var(--tile); background-image: linear-gradient(var(--bg) 3px, transparent 3px), linear-gradient(90deg, var(--bg) 3px, transparent 3px); background-size: 44px 44px; background-position: center 6px; }
+small, .soft { color: var(--soft); font-size: 13px; }
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.status-pill::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+.status-pill:empty { display: none; }
+.scene {
+  overflow: hidden;
+  background-color: var(--scene-wall);
+  background-image: linear-gradient(var(--scene-grid) 2px, transparent 2px), linear-gradient(90deg, var(--scene-grid) 2px, transparent 2px);
+  background-size: 40px 40px;
+  background-position: center 6px;
+}
 .scene svg { display: block; width: 100%; height: 100%; }
 fieldset { border: 0; margin: 0; padding: 0; }
-legend { padding: 0 0 8px; font-weight: 600; font-size: 18px; line-height: 1.2; }
-legend span { font-weight: 400; font-size: 14px; color: var(--soft); margin-left: 6px; }
+legend { padding: 0 0 10px; font-weight: 600; font-size: 16px; line-height: 1.25; color: var(--ink); display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; width: 100%; }
+legend span { font-weight: 400; font-size: 13px; color: var(--soft); }
 .kinds { display: grid; gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.kinds button { background: var(--surface); border: 3px solid transparent; border-radius: 16px; min-height: 64px; padding: 6px 2px; font-size: 14px; font-weight: 500; display: grid; justify-items: center; align-content: end; gap: 3px; }
-.kinds svg { width: 52px; height: 30px; }
-.kinds button[aria-pressed=true] { border-color: var(--hot); font-weight: 600; }
-.swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; max-width: 480px; }
-.swatches button { min-height: 46px; padding: 0; display: grid; place-items: center; }
-.swatches i { width: 32px; height: 32px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px var(--line); }
-.swatches button[aria-pressed=true] i { outline: 3px solid var(--hot); outline-offset: 3px; }
+.kinds button {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-height: 64px;
+  padding: 8px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+.kinds button:hover { border-color: var(--accent); }
+.kinds svg { width: 46px; height: 28px; }
+.kinds button[aria-pressed=true] {
+  background: var(--accent-tint);
+  border: 2px solid var(--accent);
+  padding: 7px 3px;
+}
+.swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.swatches button {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition: transform 120ms ease-out;
+}
+.swatches button:hover { transform: scale(1.08); }
+.swatches i {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.swatches button[aria-pressed=true] i {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chips button { background: var(--surface); border: 3px solid transparent; border-radius: 99px; min-height: 44px; padding: 0 16px; font-size: 15px; font-weight: 500; }
-.chips button[aria-pressed=true] { border-color: var(--hot); font-weight: 600; }
-.main { background: var(--ink); color: var(--bg); border-radius: 99px; min-height: 54px; font-size: 18px; font-weight: 600; padding: 0 20px; }
+.chips button {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+.chips button:hover { border-color: var(--accent); }
+.chips button[aria-pressed=true] {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.main {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-radius: 9999px;
+  min-height: 48px;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 0 22px;
+  transition: filter 120ms ease-out, opacity 120ms ease-out;
+}
+.main:hover:not(:disabled) { filter: brightness(0.94); }
 .main:disabled { opacity: .5; cursor: default; }
-.quiet { min-height: 44px; border-radius: 99px; padding: 0 16px; border: 2px solid var(--line); font-weight: 500; }
-.warn { background: var(--warn); border-radius: 16px; padding: 12px 14px; font-size: 15px; }
-/* Dark piles need an edge on the dark theme */
-:host([dark]) :is(.week, .log) svg, :host([dark]) .scene #pile { filter: drop-shadow(0 0 1px rgba(233, 249, 242, .75)); }
+.quiet {
+  min-height: 40px;
+  border-radius: 9999px;
+  padding: 0 16px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+.quiet:hover { background: var(--well); border-color: var(--accent); }
+.warn {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+/* Dark piles need a subtle edge on dark themes */
+:host([dark]) :is(.week, .log) svg, :host([dark]) .scene #pile { filter: drop-shadow(0 0 1px rgba(255, 255, 255, .45)); }
 #pile { transform-origin: 180px 128px; }
 @media (prefers-reduced-motion: no-preference) {
   #pile.pop { animation: pop .32s cubic-bezier(.3, 1.7, .5, 1); }

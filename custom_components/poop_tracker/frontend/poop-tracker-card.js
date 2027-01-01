@@ -15,26 +15,32 @@ const REFRESH_MS = 60000;
 
 const CSS = `
 :host { display: block; }
-ha-card { overflow: hidden; background: var(--bg); color: var(--ink); font: 400 15px/1.4 ui-rounded, "SF Pro Rounded", var(--ha-font-family-body, Roboto), system-ui, sans-serif; }
-.scene { height: 150px; }
-.body { padding: 12px 16px 14px; display: grid; gap: 12px; }
-.head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-h3 { font-size: 19px; font-weight: 700; line-height: 1.2; }
-.head span { font-weight: 600; flex: none; max-width: 55%; text-align: right; }
+ha-card {
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 14px/1.45 var(--ha-font-family-body, var(--paper-font-body1_-_font-family, Roboto, system-ui, -apple-system, sans-serif));
+}
+.scene-wrap { padding: 8px 8px 0; }
+.scene { height: 146px; border-radius: calc(var(--card-radius) - 6px); }
+.body { padding: 14px 16px 16px; display: grid; gap: 12px; }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+h3 { font-size: 17px; font-weight: 700; line-height: 1.2; color: var(--ink); }
 .row { display: flex; gap: 8px; }
-.row .main { flex: 1; min-height: 48px; font-size: 17px; }
-.row .quiet { min-height: 48px; }
+.row .main { flex: 1; min-height: 44px; font-size: 15px; }
+.row .quiet { min-height: 44px; }
 .chips { gap: 6px; }
-.chips button { min-height: 40px; padding: 0 12px; font-size: 14px; border-width: 2px; }
-.details { display: grid; gap: 14px; }
-legend { font-size: 16px; }
+.chips button { min-height: 36px; padding: 0 12px; font-size: 13px; }
+.details { display: grid; gap: 14px; padding-top: 4px; }
+legend { font-size: 15px; padding-bottom: 8px; }
 .kinds { gap: 6px; }
-.kinds button { font-size: 13px; min-height: 58px; border-radius: 14px; }
-.kinds svg { width: 44px; height: 26px; }
+.kinds button { font-size: 12px; min-height: 56px; border-radius: 10px; }
+.kinds svg { width: 40px; height: 24px; }
 .swatches i { width: 28px; height: 28px; }
-.warn { font-size: 14px; }
-.foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-#open { min-height: 44px; font-weight: 600; flex: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; }`;
+.warn { font-size: 13px; }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 2px; border-top: 1px solid var(--line); }
+#open { min-height: 38px; font-size: 13px; font-weight: 600; color: var(--accent); flex: none; padding: 0; }
+#open:hover { text-decoration: underline; text-underline-offset: 3px; }`;
 
 class PoopTrackerCard extends HTMLElement {
   constructor() {
@@ -90,9 +96,9 @@ class PoopTrackerCard extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>${SHARED_CSS}${CSS}</style>
       <ha-card>
-        <div class="scene">${sceneSvg(esc(L.scene), true)}</div>
+        <div class="scene-wrap"><div class="scene">${sceneSvg(esc(L.scene), true)}</div></div>
         <div class="body" id="body">
-          <div class="head"><h3>${esc(this._config.title || t(lang, "title"))}</h3><span id="status"></span></div>
+          <div class="head"><h3>${esc(this._config.title || t(lang, "title"))}</h3><span class="status-pill" id="status"></span></div>
           <div class="chips" id="rooms" hidden></div>
           <div class="details" id="details" hidden>
             <fieldset><legend>${esc(L.howFirm)}<span id="kindhint"></span></legend><div class="kinds">${BRISTOL_TYPES.map((b) =>
